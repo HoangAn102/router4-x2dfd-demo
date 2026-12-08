@@ -17,6 +17,8 @@ Protocol (one JSON object per line):
 On start the worker loads every listed expert, then prints {"ok": true, "ready": [...], "load_s": {...}}.
 Anything the models print goes to stderr (fd 1 is redirected); only protocol lines go to stdout.
 Python 3.8 compatible (TextureExpert env).
+--device cpu (V5, EXPERT_WORKER_DEVICE): same models/preprocessing on CPU; the client also hides the GPU
+(CUDA_VISIBLE_DEVICES=""). Default cuda keeps the original code path.
 """
 import argparse
 import json
@@ -41,7 +43,9 @@ def send(obj):
 class X2Expert:
     """blending / diffusion: X2DFD utils.model_scoring providers, args as run_x2.py."""
 
-    def __init__(self, name, root):
+    def __init__(self, name, root, device="cuda"):
+        self.pin = device != "cpu"
+        dev = "cuda:0" if device != "cpu" else "cpu"
         if "utils" not in sys.modules:  # run_x2.py: avoid the LLaVA import in utils/__init__.py
             pkg = types.ModuleType("utils")
             pkg.__path__ = [str(Path(root) / "utils")]
@@ -51,15 +55,15 @@ class X2Expert:
             self.bs = 32
             self.provider = get_provider("blending", model_name="swinv2_base_window16_256",
                                          weights_path="weights/blending_models/best_gf.pth", img_size=256,
-                                         num_class=2, device="cuda:0", batch_size=32, num_workers=0, pin_memory=True)
+                                         num_class=2, device=dev, batch_size=32, num_workers=0, pin_memory=self.pin)
         else:
             self.bs = 8
             self.provider = get_provider("diffusion_detector", weights_dir="weights", model="ours-sync",
-                                         device="cuda:0", batch_size=8, num_workers=0, pin_memory=True,
+                                         device=dev, batch_size=8, num_workers=0, pin_memory=self.pin,
                                          compile_model=False)
 
     def score(self, paths):
-        res = self.provider.compute_scores(paths, batch_size=self.bs, num_workers=0, pin_memory=True)
+        res = self.provider.compute_scores(paths, batch_size=self.bs, num_workers=0, pin_memory=self.pin)
         out = {}
         for p in paths:
             obj = res.get(p)
@@ -71,7 +75,7 @@ class X2Expert:
 class FrequencyExpert:
     """DFFreq ResNet-50, as run_frequency.py."""
 
-    def __init__(self, root):
+    def __init__(self, root, device="cuda"):
         import torch
         from torchvision import transforms
         sys.path.insert(0, str(root))
@@ -82,7 +86,8 @@ class FrequencyExpert:
             state = state["state_dict"]
         state = {(k[7:] if k.startswith("module.") else k): v for k, v in state.items()}
         model.load_state_dict(state, strict=True)
-        self.model = model.cuda().eval()
+        self.cpu = device == "cpu"
+        self.model = (model if self.cpu else model.cuda()).eval()
         self.tfm = transforms.Compose([
             transforms.CenterCrop(256), transforms.ToTensor(),
             transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
@@ -109,7 +114,8 @@ class FrequencyExpert:
                 chunk = paths[i:i + self.PAD_TO]
                 x = torch.stack([self.tfm(Image.open(p).convert("RGB")) for p in chunk])
                 x = self.pad(x)
-                scores = torch.sigmoid(self.model(x.cuda(non_blocking=True))).flatten().cpu().tolist()
+                x = x if self.cpu else x.cuda(non_blocking=True)
+                scores = torch.sigmoid(self.model(x)).flatten().cpu().tolist()
                 for p, s in zip(chunk, scores[:len(chunk)]):
                     out[p] = float(s)
         return out
@@ -119,14 +125,15 @@ class TextureExpert:
     """Gram-Net (stylegan-ffhq.pth), as run_texture.py: the model is the pickled module demo.py loads
     with torch.load('stylegan-ffhq.pth'); cv2 BGR, resize 512 linear, float32, no normalisation; class 0 = fake."""
 
-    def __init__(self, root):
+    def __init__(self, root, device="cuda"):
         import torch
         sys.path.insert(0, str(root))
         import resnet18_gram  # noqa: F401  (class of the pickled model)
-        model = torch.load("stylegan-ffhq.pth")
+        self.cpu = device == "cpu"
+        model = torch.load("stylegan-ffhq.pth", map_location="cpu") if self.cpu else torch.load("stylegan-ffhq.pth")
         if not isinstance(model, torch.nn.Module):
             raise RuntimeError("stylegan-ffhq.pth is not a pickled nn.Module")
-        self.model = model.cuda().eval()
+        self.model = (model if self.cpu else model.cuda()).eval()
         self.torch = torch
 
     def score(self, paths):
@@ -143,7 +150,8 @@ class TextureExpert:
                         raise RuntimeError(p)
                     im = cv2.resize(im, (512, 512), interpolation=cv2.INTER_LINEAR).astype(np.float32)
                     arrs.append(torch.from_numpy(np.transpose(im, (2, 0, 1))))
-                o = self.model(torch.stack(arrs).cuda(non_blocking=True))
+                x = torch.stack(arrs)
+                o = self.model(x if self.cpu else x.cuda(non_blocking=True))
                 if isinstance(o, (tuple, list)):
                     o = o[0]
                 s = F.softmax(o, dim=1)[:, 0] if (o.ndim == 2 and o.shape[1] >= 2) else torch.sigmoid(o.reshape(-1))
@@ -152,13 +160,13 @@ class TextureExpert:
         return out
 
 
-def build(name, root):
+def build(name, root, device="cuda"):
     if name in ("blending", "diffusion"):
-        return X2Expert(name, root)
+        return X2Expert(name, root, device)
     if name == "frequency":
-        return FrequencyExpert(root)
+        return FrequencyExpert(root, device)
     if name == "texture":
-        return TextureExpert(root)
+        return TextureExpert(root, device)
     raise ValueError(name)
 
 
@@ -166,20 +174,25 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--experts", required=True, help="comma list, all from one runtime")
     ap.add_argument("--root", required=True, help="expert project root (cwd of the subprocess wrapper)")
+    ap.add_argument("--device", default="cuda", choices=["cuda", "cpu"])
+    ap.add_argument("--threads", type=int, default=0, help="torch CPU threads (cpu device; 0 = torch default)")
     a = ap.parse_args()
+    if a.device == "cpu" and a.threads > 0:
+        import torch
+        torch.set_num_threads(a.threads)
     os.chdir(a.root)
     sys.path.insert(0, a.root)
     experts, load_s = {}, {}
     try:
         for name in a.experts.split(","):
             t0 = time.time()
-            experts[name] = build(name, a.root)
+            experts[name] = build(name, a.root, a.device)
             load_s[name] = round(time.time() - t0, 3)
     except Exception as e:
         traceback.print_exc()
         send({"ok": False, "error_type": type(e).__name__, "error": str(e)})
         return 1
-    send({"ok": True, "ready": sorted(experts), "load_s": load_s, "pid": os.getpid()})
+    send({"ok": True, "ready": sorted(experts), "load_s": load_s, "pid": os.getpid(), "device": a.device})
     for line in sys.stdin:
         if not line.strip():
             continue

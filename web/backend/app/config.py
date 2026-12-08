@@ -53,6 +53,11 @@ class Settings(BaseSettings):
     EXPLANATION_ASYNC: bool = False
     EXPLANATION_CACHE_TTL_S: int = 600
     EXPLANATION_CACHE_MAX: int = 256
+    # V5: device of the persistent expert workers. "cuda" (default, unchanged), "cpu", or a per-expert list
+    # "blending=cpu,texture=cpu" (unlisted experts stay on cuda). CPU workers get CUDA_VISIBLE_DEVICES="" so they
+    # hold no VRAM. Only used when EXPERT_PERSISTENT_WORKERS is on.
+    EXPERT_WORKER_DEVICE: str = "cuda"
+    EXPERT_CPU_THREADS: int = 8
     # Disabled: calibrated floors (blending 0.45, texture 0.56) sit inside 0.4-0.6,
     # so this flagged 51% of REAL val images (152/300). Keep 0.0 unless re-validated.
     EXPERT_NEUTRAL_BAND: float = 0.0

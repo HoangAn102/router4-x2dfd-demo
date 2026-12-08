@@ -14,7 +14,10 @@ from web.model_worker.expert_client import ExpertClient, ExpertInferenceError, P
 
 STUB = textwrap.dedent('''
     import argparse, json, os, sys
-    ap = argparse.ArgumentParser(); ap.add_argument("--experts"); ap.add_argument("--root"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--experts"); ap.add_argument("--root")
+    ap.add_argument("--device", default="cuda"); ap.add_argument("--threads", default="0"); a = ap.parse_args()
+    with open(os.path.join(a.root, "devices.log"), "a") as f:
+        f.write("%s %s %s %r\\n" % (a.experts, a.device, a.threads, os.environ.get("CUDA_VISIBLE_DEVICES")))
     mf = os.path.join(a.root, "mode.txt"); mode = open(mf).read().strip() if os.path.exists(mf) else "ok"
     with open(os.path.join(a.root, "starts.log"), "a") as f:
         f.write(a.experts + "\\n")
@@ -175,7 +178,7 @@ def test_frequency_pads_every_chunk_to_64_and_drops_padding():
             return x.flatten(1).mean(1, keepdim=True)
 
     fe = W.FrequencyExpert.__new__(W.FrequencyExpert)
-    fe.torch, fe.model = torch, _Model()
+    fe.torch, fe.model, fe.cpu = torch, _Model(), False
     fe.tfm = lambda im: torch.full((3, 4, 4), float(im))
     imgs = {f"p{i}": i + 1 for i in range(70)}
     with mock.patch("PIL.Image.open", side_effect=lambda p: mock.Mock(convert=lambda _m: imgs[p])), \
@@ -185,3 +188,35 @@ def test_frequency_pads_every_chunk_to_64_and_drops_padding():
     assert len(out) == 70
     for p, v in imgs.items():
         assert abs(out[p] - float(torch.sigmoid(torch.tensor(float(v))))) < 1e-6
+
+
+def test_device_default_is_cuda():
+    assert settings.EXPERT_WORKER_DEVICE == "cuda"
+    assert all(PersistentExpertPool.device_for(e) == "cuda" for e in ("blending", "diffusion", "frequency", "texture"))
+
+
+def test_device_spec_parsing(monkeypatch):
+    monkeypatch.setattr(settings, "EXPERT_WORKER_DEVICE", "cpu")
+    assert PersistentExpertPool.device_for("diffusion") == "cpu"
+    monkeypatch.setattr(settings, "EXPERT_WORKER_DEVICE", "blending=cpu, texture=cpu")
+    assert [PersistentExpertPool.device_for(e) for e in ("blending", "diffusion", "frequency", "texture")] == \
+        ["cpu", "cuda", "cuda", "cpu"]
+    for bad in ("gpu", "blending=gpu", "gate=cpu", "blending"):
+        monkeypatch.setattr(settings, "EXPERT_WORKER_DEVICE", bad)
+        with pytest.raises(ExpertInferenceError):
+            PersistentExpertPool.device_for("blending")
+
+
+def test_cpu_worker_hides_gpu_and_cuda_worker_unchanged(env, monkeypatch):
+    ec, imgs, root = env
+    monkeypatch.setattr(settings, "EXPERT_WORKER_DEVICE", "texture=cpu")
+    monkeypatch.setattr(settings, "EXPERT_CPU_THREADS", 6)
+    monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "0")
+
+    async def go():
+        await ec.compute_expert_scores_batch("texture", imgs[:1])
+        await ec.compute_expert_scores_batch("blending", imgs[:1])
+    run(go())
+    lines = sorted((root / "devices.log").read_text().splitlines())
+    # cpu worker: --device cpu --threads 6 and no visible GPU; cuda worker: default args, env passed through
+    assert lines == ["blending cuda 0 '0'", "texture cpu 6 ''"]
