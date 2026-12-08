@@ -1,0 +1,185 @@
+"""Persistent expert worker (V5): keeps expert models loaded between requests.
+
+Replaces one-subprocess-per-request (router8_x2crop/run_{x2,frequency,texture}.py) with one long-lived
+process per expert runtime (the experts live in three different conda envs):
+
+    x2python   expert_worker_cli.py --experts blending,diffusion --root X2DFD_PROJECT_ROOT
+    freqpython expert_worker_cli.py --experts frequency          --root DFFREQ_PROJECT_ROOT
+    texpython  expert_worker_cli.py --experts texture            --root TEXTURE_PROJECT_ROOT
+
+Model loading and preprocessing are copied from the subprocess wrappers (same weights, transforms, batch
+sizes, output head); DataLoader workers are not used (num_workers=0), which does not change the tensors.
+
+Protocol (one JSON object per line):
+    stdin : {"expert": "blending", "paths": ["/abs/a.png", ...]}
+    stdout: {"ok": true, "scores": {"/abs/a.png": 0.123, ...}}  |  {"ok": false, "error_type": ..., "error": ...}
+On start the worker loads every listed expert, then prints {"ok": true, "ready": [...], "load_s": {...}}.
+Anything the models print goes to stderr (fd 1 is redirected); only protocol lines go to stdout.
+Python 3.8 compatible (TextureExpert env).
+"""
+import argparse
+import json
+import os
+import sys
+import time
+import traceback
+import types
+from pathlib import Path
+
+# protocol stream = original stdout; everything else printed (Python or C level) -> stderr
+PROTO = os.fdopen(os.dup(1), "w", buffering=1)
+os.dup2(2, 1)
+sys.stdout = sys.stderr
+
+
+def send(obj):
+    PROTO.write(json.dumps(obj) + "\n")
+    PROTO.flush()
+
+
+class X2Expert:
+    """blending / diffusion: X2DFD utils.model_scoring providers, args as run_x2.py."""
+
+    def __init__(self, name, root):
+        if "utils" not in sys.modules:  # run_x2.py: avoid the LLaVA import in utils/__init__.py
+            pkg = types.ModuleType("utils")
+            pkg.__path__ = [str(Path(root) / "utils")]
+            sys.modules["utils"] = pkg
+        from utils.model_scoring import get_provider
+        if name == "blending":
+            self.bs = 32
+            self.provider = get_provider("blending", model_name="swinv2_base_window16_256",
+                                         weights_path="weights/blending_models/best_gf.pth", img_size=256,
+                                         num_class=2, device="cuda:0", batch_size=32, num_workers=0, pin_memory=True)
+        else:
+            self.bs = 8
+            self.provider = get_provider("diffusion_detector", weights_dir="weights", model="ours-sync",
+                                         device="cuda:0", batch_size=8, num_workers=0, pin_memory=True,
+                                         compile_model=False)
+
+    def score(self, paths):
+        res = self.provider.compute_scores(paths, batch_size=self.bs, num_workers=0, pin_memory=True)
+        out = {}
+        for p in paths:
+            obj = res.get(p)
+            if obj is not None and obj.score is not None:
+                out[p] = float(obj.score)
+        return out
+
+
+class FrequencyExpert:
+    """DFFreq ResNet-50, as run_frequency.py."""
+
+    def __init__(self, root):
+        import torch
+        from torchvision import transforms
+        sys.path.insert(0, str(root))
+        from networks.resnet import resnet50
+        model = resnet50(num_classes=1)
+        state = torch.load("checkpoints/model_epoch_last.pth", map_location="cpu")
+        if isinstance(state, dict) and "state_dict" in state:
+            state = state["state_dict"]
+        state = {(k[7:] if k.startswith("module.") else k): v for k, v in state.items()}
+        model.load_state_dict(state, strict=True)
+        self.model = model.cuda().eval()
+        self.tfm = transforms.Compose([
+            transforms.CenterCrop(256), transforms.ToTensor(),
+            transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
+        self.torch = torch
+
+    def score(self, paths):
+        from PIL import Image
+        torch, out = self.torch, {}
+        with torch.no_grad():
+            for i in range(0, len(paths), 64):
+                chunk = paths[i:i + 64]
+                x = torch.stack([self.tfm(Image.open(p).convert("RGB")) for p in chunk]).cuda(non_blocking=True)
+                for p, s in zip(chunk, torch.sigmoid(self.model(x)).flatten().cpu().tolist()):
+                    out[p] = float(s)
+        return out
+
+
+class TextureExpert:
+    """Gram-Net (stylegan-ffhq.pth), as run_texture.py: the model is the pickled module demo.py loads
+    with torch.load('stylegan-ffhq.pth'); cv2 BGR, resize 512 linear, float32, no normalisation; class 0 = fake."""
+
+    def __init__(self, root):
+        import torch
+        sys.path.insert(0, str(root))
+        import resnet18_gram  # noqa: F401  (class of the pickled model)
+        model = torch.load("stylegan-ffhq.pth")
+        if not isinstance(model, torch.nn.Module):
+            raise RuntimeError("stylegan-ffhq.pth is not a pickled nn.Module")
+        self.model = model.cuda().eval()
+        self.torch = torch
+
+    def score(self, paths):
+        import cv2
+        import numpy as np
+        import torch.nn.functional as F
+        torch, out = self.torch, {}
+        with torch.no_grad():
+            for i in range(0, len(paths), 16):
+                chunk, arrs = paths[i:i + 16], []
+                for p in chunk:
+                    im = cv2.imread(p, cv2.IMREAD_COLOR)
+                    if im is None:
+                        raise RuntimeError(p)
+                    im = cv2.resize(im, (512, 512), interpolation=cv2.INTER_LINEAR).astype(np.float32)
+                    arrs.append(torch.from_numpy(np.transpose(im, (2, 0, 1))))
+                o = self.model(torch.stack(arrs).cuda(non_blocking=True))
+                if isinstance(o, (tuple, list)):
+                    o = o[0]
+                s = F.softmax(o, dim=1)[:, 0] if (o.ndim == 2 and o.shape[1] >= 2) else torch.sigmoid(o.reshape(-1))
+                for p, v in zip(chunk, s.detach().cpu().tolist()):
+                    out[p] = float(v)
+        return out
+
+
+def build(name, root):
+    if name in ("blending", "diffusion"):
+        return X2Expert(name, root)
+    if name == "frequency":
+        return FrequencyExpert(root)
+    if name == "texture":
+        return TextureExpert(root)
+    raise ValueError(name)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--experts", required=True, help="comma list, all from one runtime")
+    ap.add_argument("--root", required=True, help="expert project root (cwd of the subprocess wrapper)")
+    a = ap.parse_args()
+    os.chdir(a.root)
+    sys.path.insert(0, a.root)
+    experts, load_s = {}, {}
+    try:
+        for name in a.experts.split(","):
+            t0 = time.time()
+            experts[name] = build(name, a.root)
+            load_s[name] = round(time.time() - t0, 3)
+    except Exception as e:
+        traceback.print_exc()
+        send({"ok": False, "error_type": type(e).__name__, "error": str(e)})
+        return 1
+    send({"ok": True, "ready": sorted(experts), "load_s": load_s, "pid": os.getpid()})
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        try:
+            req = json.loads(line)
+            name, paths = req["expert"], [str(p) for p in req["paths"]]
+            if name not in experts:
+                raise KeyError(f"expert {name} not loaded here ({sorted(experts)})")
+            t0 = time.time()
+            scores = experts[name].score(paths)
+            send({"ok": True, "scores": scores, "seconds": round(time.time() - t0, 4)})
+        except Exception as e:
+            traceback.print_exc()
+            send({"ok": False, "error_type": type(e).__name__, "error": str(e)})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
