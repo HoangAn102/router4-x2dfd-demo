@@ -1432,7 +1432,7 @@ def main():
             " ".join([
                 (
                     f"{e[0].upper()}="
-                    f"{metrics[f'route_GANGen_{e}']*100:.1f}%"
+                    f"{metrics.get(f'route_GANGen_{e}', float('nan'))*100:.1f}%"
                 )
                 for e in EXPERTS
             ])
@@ -1444,7 +1444,7 @@ def main():
             " ".join([
                 (
                     f"{e[0].upper()}="
-                    f"{metrics[f'route_StyleGAN_FFHQ_{e}']*100:.1f}%"
+                    f"{metrics.get(f'route_StyleGAN_FFHQ_{e}', float('nan'))*100:.1f}%"
                 )
                 for e in EXPERTS
             ])
