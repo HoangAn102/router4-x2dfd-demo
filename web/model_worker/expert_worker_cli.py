@@ -3,7 +3,8 @@
 Replaces one-subprocess-per-request (router8_x2crop/run_{x2,frequency,texture}.py) with one long-lived
 process per expert runtime (the experts live in three different conda envs):
 
-    x2python   expert_worker_cli.py --experts blending,diffusion --root X2DFD_PROJECT_ROOT
+    x2python   expert_worker_cli.py --experts blending  --root X2DFD_PROJECT_ROOT   (one process per expert:
+    x2python   expert_worker_cli.py --experts diffusion --root X2DFD_PROJECT_ROOT    sharing changes numerics)
     freqpython expert_worker_cli.py --experts frequency          --root DFFREQ_PROJECT_ROOT
     texpython  expert_worker_cli.py --experts texture            --root TEXTURE_PROJECT_ROOT
 

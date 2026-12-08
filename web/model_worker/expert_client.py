@@ -433,15 +433,19 @@ class PersistentExpertPool:
     """V5: one long-lived expert_worker_cli.py per expert runtime instead of one subprocess per request.
 
     The three runtimes are the ones the subprocess wrappers use (same launcher, cwd and PYTHONPATH):
-    x2python (blending, diffusion), freqpython (frequency), texpython (texture). A worker loads its experts
+    x2python (blending; diffusion — one process each), freqpython (frequency), texpython (texture). A worker loads its expert
     once, then answers {"expert", "paths"} -> raw scores. A dead or timed-out worker is stopped and the
     request fails (ExpertInferenceError); the next request starts a fresh worker.
     """
 
+    # One process per expert, as the subprocess wrappers: loading the diffusion detector turns on TF32 matmul
+    # (precision "high") and blending turns on cudnn.benchmark; sharing a process changed the other expert's raw
+    # score (blending up to 1.3e-3, diffusion 5.5e-5; eval_runs/v5_persistent_experts, try 1).
     RUNTIMES = {
-        "x2": ("X2PYTHON_BIN", "X2DFD_PROJECT_ROOT", ("blending", "diffusion")),
-        "freq": ("FREQPYTHON_BIN", "DFFREQ_PROJECT_ROOT", ("frequency",)),
-        "tex": ("TEXPYTHON_BIN", "TEXTURE_PROJECT_ROOT", ("texture",)),
+        "blending": ("X2PYTHON_BIN", "X2DFD_PROJECT_ROOT", ("blending",)),
+        "diffusion": ("X2PYTHON_BIN", "X2DFD_PROJECT_ROOT", ("diffusion",)),
+        "frequency": ("FREQPYTHON_BIN", "DFFREQ_PROJECT_ROOT", ("frequency",)),
+        "texture": ("TEXPYTHON_BIN", "TEXTURE_PROJECT_ROOT", ("texture",)),
     }
 
     WORKER_SCRIPT = Path(__file__).resolve().parent / "expert_worker_cli.py"

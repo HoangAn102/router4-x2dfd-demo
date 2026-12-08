@@ -77,9 +77,10 @@ def test_default_is_subprocess_path():
 
 
 def test_runtime_mapping():
-    assert PersistentExpertPool.runtime_of("blending") == PersistentExpertPool.runtime_of("diffusion") == "x2"
-    assert PersistentExpertPool.runtime_of("frequency") == "freq"
-    assert PersistentExpertPool.runtime_of("texture") == "tex"
+    # one process per expert (shared process changed numerics: TF32 / cudnn.benchmark set by the other expert)
+    for e in ("blending", "diffusion", "frequency", "texture"):
+        assert PersistentExpertPool.runtime_of(e) == e
+        assert PersistentExpertPool.RUNTIMES[e][2] == (e,)
     with pytest.raises(ExpertInferenceError):
         PersistentExpertPool.runtime_of("gate")
 
@@ -99,9 +100,9 @@ def test_scores_and_calibration_same_interface(env):
         assert out[key] == (raw, ec.calibrate("blending", raw))
     assert one == ((len(str(imgs[0].resolve())) % 97) / 100, ec.calibrate("diffusion", (len(str(imgs[0].resolve())) % 97) / 100))
     assert list(tex) == [str(imgs[0].resolve())]
-    # one worker per runtime, loaded once: blending + diffusion share the x2 worker
+    # one worker per expert, each loaded once
     starts = (root / "starts.log").read_text().split()
-    assert sorted(starts) == ["blending,diffusion", "texture"]
+    assert sorted(starts) == ["blending", "diffusion", "texture"]
 
 
 def test_worker_reused_across_requests(env):
