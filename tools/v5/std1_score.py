@@ -65,12 +65,16 @@ def main():
     ap.add_argument("--check", type=int, default=512)
     ap.add_argument("--bs", type=int, default=256)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--device", default="cuda", choices=["cuda", "cpu"])
+    ap.add_argument("--threads", type=int, default=8, help="torch threads when --device cpu")
     a = ap.parse_args()
-    dev = torch.device("cuda")
+    dev = torch.device(a.device)
+    if a.device == "cpu":  # luật 4: GPU có job người khác ⇒ chấm trên CPU
+        torch.set_num_threads(a.threads)
     df = pd.concat([pd.read_csv(E2 / "frames_e2.csv"), pd.read_csv(E2 / "ffpp_test/frames_e2.csv")],
                    ignore_index=True)[["dataset", "video", "label", "image_path", "P0_expert"]]
     assert not df.image_path.duplicated().any()
-    rep = {"rows": int(len(df))}
+    rep = {"rows": int(len(df)), "device": a.device}
     if a.check:
         s = df.sample(n=a.check, random_state=0)
         p = score(load_model(V3_CKPT, dev), s.image_path, dev, a.bs, a.workers)
