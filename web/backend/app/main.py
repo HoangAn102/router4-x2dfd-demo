@@ -33,6 +33,9 @@ async def lifespan(app: FastAPI):
     # Shutdown Lifespan
     logger.info("Shutting down API server; cleaning up active jobs...")
     job_manager.cleanup_expired(max_age_seconds=0)
+    if settings.EXPERT_PERSISTENT_WORKERS:
+        from web.model_worker.expert_client import ExpertClient
+        await ExpertClient.stop_persistent_workers()
 
 
 app = FastAPI(

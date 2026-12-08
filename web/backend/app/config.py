@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     # "none": Router top-1 (V3-P0). "low_conf_blending": top-1 confidence < ROUTER_LOW_CONFIDENCE -> Blending
     # (V3-P1, PREREG_E2 §5; enable only if its deploy rule is met). Router confidence itself is reported unchanged.
     ROUTER_FALLBACK_POLICY: Literal["none", "low_conf_blending"] = "none"
+    # V5: keep expert models loaded in one long-lived worker per expert runtime (expert_worker_cli.py)
+    # instead of one subprocess per request. Off by default (production behaviour unchanged).
+    EXPERT_PERSISTENT_WORKERS: bool = False
     # Disabled: calibrated floors (blending 0.45, texture 0.56) sit inside 0.4-0.6,
     # so this flagged 51% of REAL val images (152/300). Keep 0.0 unless re-validated.
     EXPERT_NEUTRAL_BAND: float = 0.0

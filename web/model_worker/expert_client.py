@@ -1,4 +1,6 @@
+import asyncio
 import csv
+import json
 import math
 import tempfile
 
@@ -323,6 +325,13 @@ class ExpertClient:
             for p in image_paths
         ]
 
+        if settings.EXPERT_PERSISTENT_WORKERS:
+            raw_scores = await self._persistent_pool().score(expert, paths)
+            return {
+                str(p): (raw_scores[str(p)], self.calibrate(expert, raw_scores[str(p)]))
+                for p in paths
+            }
+
         with tempfile.TemporaryDirectory(
             prefix=f"safevision_{expert}_batch_"
         ) as tmp:
@@ -385,6 +394,19 @@ class ExpertClient:
         return result
 
 
+    _pool = None  # shared by all ExpertClient instances of the process
+
+    @classmethod
+    def _persistent_pool(cls) -> "PersistentExpertPool":
+        if cls._pool is None:
+            cls._pool = PersistentExpertPool()
+        return cls._pool
+
+    @classmethod
+    async def stop_persistent_workers(cls):
+        if cls._pool is not None:
+            await cls._pool.stop()
+
     async def compute_expert_score(
         self,
         expert: ExpertName,
@@ -405,3 +427,119 @@ class ExpertClient:
         )
 
         return result[str(p)]
+
+
+class PersistentExpertPool:
+    """V5: one long-lived expert_worker_cli.py per expert runtime instead of one subprocess per request.
+
+    The three runtimes are the ones the subprocess wrappers use (same launcher, cwd and PYTHONPATH):
+    x2python (blending; diffusion — one process each), freqpython (frequency), texpython (texture). A worker loads its expert
+    once, then answers {"expert", "paths"} -> raw scores. A dead or timed-out worker is stopped and the
+    request fails (ExpertInferenceError); the next request starts a fresh worker.
+    """
+
+    # One process per expert, as the subprocess wrappers: loading the diffusion detector turns on TF32 matmul
+    # (precision "high") and blending turns on cudnn.benchmark; sharing a process changed the other expert's raw
+    # score (blending up to 1.3e-3, diffusion 5.5e-5; eval_runs/v5_persistent_experts, try 1).
+    RUNTIMES = {
+        "blending": ("X2PYTHON_BIN", "X2DFD_PROJECT_ROOT", ("blending",)),
+        "diffusion": ("X2PYTHON_BIN", "X2DFD_PROJECT_ROOT", ("diffusion",)),
+        "frequency": ("FREQPYTHON_BIN", "DFFREQ_PROJECT_ROOT", ("frequency",)),
+        "texture": ("TEXPYTHON_BIN", "TEXTURE_PROJECT_ROOT", ("texture",)),
+    }
+
+    WORKER_SCRIPT = Path(__file__).resolve().parent / "expert_worker_cli.py"
+
+    def __init__(self):
+        self._procs = {}
+        self._locks = {k: asyncio.Lock() for k in self.RUNTIMES}
+        self.load_info = {}
+
+    @classmethod
+    def runtime_of(cls, expert: str) -> str:
+        for key, (_, _, experts) in cls.RUNTIMES.items():
+            if expert in experts:
+                return key
+        raise ExpertInferenceError(f"Unknown expert: {expert}")
+
+    async def _start(self, key: str):
+        bin_attr, root_attr, experts = self.RUNTIMES[key]
+        root = getattr(settings, root_attr)
+        script = self.WORKER_SCRIPT
+        env = SubprocessRunner._sanitize_env({"PYTHONPATH": root})
+        logger.info("Starting persistent expert worker %s (%s)", key, ",".join(experts))
+        proc = await asyncio.create_subprocess_exec(
+            getattr(settings, bin_attr), str(script), "--experts", ",".join(experts), "--root", root,
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=None, cwd=root, env=env,
+            limit=64 * 1024 * 1024,
+        )
+        self._procs[key] = proc
+        hello = await self._readline(key, settings.EXPERT_INFERENCE_TIMEOUT_SEC)
+        if not hello.get("ok"):
+            await self._stop_one(key)
+            raise ExpertInferenceError(f"Expert worker {key} failed to load: {hello.get('error')}")
+        self.load_info[key] = hello
+        logger.info("Persistent expert worker %s ready: %s", key, hello)
+
+    async def _readline(self, key: str, timeout: float) -> dict:
+        proc = self._procs[key]
+        try:
+            raw = await asyncio.wait_for(proc.stdout.readline(), timeout=timeout)
+        except asyncio.TimeoutError:
+            await self._stop_one(key)
+            raise ExpertInferenceError(f"Expert worker {key} timed out after {timeout}s")
+        if not raw:
+            await self._stop_one(key)
+            raise ExpertInferenceError(f"Expert worker {key} closed stdout")
+        return json.loads(raw.decode("utf-8"))
+
+    async def score(self, expert: str, paths: List[Path]) -> Dict[str, float]:
+        key = self.runtime_of(expert)
+        expected = [str(Path(p).expanduser().resolve(strict=True)) for p in paths]
+        async with self._locks[key]:
+            proc = self._procs.get(key)
+            if proc is None or proc.returncode is not None:
+                await self._start(key)
+                proc = self._procs[key]
+            try:
+                proc.stdin.write((json.dumps({"expert": expert, "paths": expected}) + "\n").encode())
+                await proc.stdin.drain()
+            except (BrokenPipeError, ConnectionResetError) as e:
+                await self._stop_one(key)
+                raise ExpertInferenceError(f"Expert worker {key} pipe error: {e}")
+            resp = await self._readline(key, settings.EXPERT_INFERENCE_TIMEOUT_SEC)
+        if not resp.get("ok"):
+            raise ExpertInferenceError(f"Expert {expert} failed: {resp.get('error_type')}: {resp.get('error')}")
+        scores = resp.get("scores") or {}
+        missing = [p for p in expected if p not in scores]
+        if missing or len(scores) != len(expected):
+            raise ExpertInferenceError(f"Expert produced {len(scores)}/{len(expected)} scores. Missing: {missing[:3]}")
+        out = {}
+        for p in expected:
+            s = float(scores[p])
+            if not math.isfinite(s):
+                raise ExpertInferenceError("Non-finite expert score")
+            out[p] = s
+        return out
+
+    async def _stop_one(self, key: str):
+        proc = self._procs.pop(key, None)
+        if proc is None or proc.returncode is not None:
+            return
+        try:
+            proc.stdin.close()
+            await asyncio.wait_for(proc.wait(), timeout=5)
+        except Exception:
+            try:
+                proc.terminate()
+                await asyncio.wait_for(proc.wait(), timeout=5)
+            except Exception:
+                try:
+                    proc.kill()
+                    await proc.wait()
+                except Exception:
+                    pass
+
+    async def stop(self):
+        for key in list(self._procs):
+            await self._stop_one(key)
