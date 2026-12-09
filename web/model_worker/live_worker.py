@@ -1,3 +1,6 @@
+import asyncio
+import shutil
+import tempfile
 import time
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
@@ -15,6 +18,7 @@ from web.backend.app.services.video_aggregator import VideoAggregator
 from web.backend.app.utils.gpu_lock import GpuLock
 from web.backend.app.utils.logger import logger
 from .base import BaseModelWorker
+from .explanation_store import STORE as EXPLANATIONS
 from .expert_client import ExpertClient
 from .router_client import RouterClient
 from .x2dfd_client import X2DFDClient
@@ -130,12 +134,17 @@ class LiveModelWorker(BaseModelWorker):
 
             # Step 3: WFS prompt constructed & X²-DFD LLaVA + LoRA infers continuous score
             t_mllm_0 = time.time()
-            final_result = await self.x2dfd_client.infer(image_path, selected_alias, calibrated_score)
+            explain_async = settings.EXPLANATION_ASYNC
+            final_result = await self.x2dfd_client.infer(
+                image_path, selected_alias, calibrated_score, include_explanation=not explain_async
+            )
             t_mllm = (time.time() - t_mllm_0) * 1000
 
         total_ms = (time.time() - t0) * 1000
+        if explain_async:
+            self._schedule_explanation(request_id, image_path, selected_alias, calibrated_score, final_result.verdict)
 
-        return ImageAnalyzeResponse(
+        response = ImageAnalyzeResponse(
             request_id=request_id,
             status="ok",
             media_type="image",
@@ -171,7 +180,40 @@ class LiveModelWorker(BaseModelWorker):
                 ).lower(),
             }
         )
+        if explain_async:
+            response.provenance["explanation_status"] = "pending"
+        return response
 
+
+    def _schedule_explanation(self, request_id, image_path, selected_alias, calibrated_score, verdict):
+        """V5 option C: copy the cropped image out of the request workspace (deleted when the request returns),
+        mark the explanation pending and generate it in the background under the same GPU lock."""
+        tmp = Path(tempfile.mkdtemp(prefix=f"safevision_explain_{request_id[:8]}_"))
+        copy = tmp / Path(image_path).name
+        shutil.copy2(image_path, copy)
+        EXPLANATIONS.set_pending(request_id, verdict)
+        task = asyncio.get_running_loop().create_task(
+            self._explain_later(request_id, copy, selected_alias, calibrated_score, verdict)
+        )
+        self._explain_tasks = getattr(self, "_explain_tasks", set())
+        self._explain_tasks.add(task)
+        task.add_done_callback(self._explain_tasks.discard)
+
+    async def _explain_later(self, request_id, image_path, selected_alias, calibrated_score, verdict):
+        try:
+            async with GpuLock():
+                explanation, consistent = await self.x2dfd_client.explain(
+                    image_path, selected_alias, calibrated_score, verdict
+                )
+            if explanation is None:
+                EXPLANATIONS.set_failed(request_id, verdict, "explanation unavailable")
+            else:
+                EXPLANATIONS.set_ready(request_id, verdict, explanation, consistent)
+        except Exception as exc:  # never propagates: the verdict was already returned
+            logger.warning("Background explanation failed for %s: %s", request_id, exc)
+            EXPLANATIONS.set_failed(request_id, verdict, f"{type(exc).__name__}: {exc}")
+        finally:
+            shutil.rmtree(Path(image_path).parent, ignore_errors=True)
 
     async def analyze_video_batch(
         self,
