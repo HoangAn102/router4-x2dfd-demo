@@ -122,7 +122,58 @@ Bảng giả→Thật / thật→Giả / Không chắc, mức frame:
 
 ## 9. DF40 "unknown" (PREREG, xác nhận)
 
-_Đang chạy. Điền khi xong; xem `eval_runs/v5_df40/tables.md`, `verdict.json`._
+- Dữ liệu: 18.615 frame, 8 tập (e4e bị loại); 55 ảnh không thấy mặt bị loại; 0 ảnh rò rỉ. Chấm 09/12, web commit `eb76545`.
+- Nguồn: `eval_runs/v5_df40/tables.md`, `verdict.json`, `p3_tables.md`.
+
+**Kết luận PREREG:**
+- **H1 (L4 so với P0): KHÔNG ĐẠT.** K1 4/8 (cần ≥ 6); K4 5/8 (cần ≥ 6); K2 và K3 đạt.
+- **H2 (M4 so với M2): KHÔNG ĐẠT.** C1 5/8, Δ âm ở whichfaceisreal và heygen; C2–C4 đạt.
+
+AUC frame (%):
+
+| Tập | giả/thật | L4 | P0 | M4 | M2 | B | a |
+|---|---|---|---|---|---|---|---|
+| stargan | 1.483/1.493 | 92,9 | 91,2 | 83,3 | 70,7 | 83,5 | 95,6 |
+| starganv2 | 1.495/1.495 | 66,2 | 73,2 | 43,1 | 41,2 | 45,2 | 74,5 |
+| styleclip | 1.500/988 | 96,8 | 93,5 | 90,2 | 67,0 | 93,3 | 92,4 |
+| whichfaceisreal | 1.001/995 | 60,5 | 65,9 | 59,0 | 65,3 | 37,7 | 55,8 |
+| MidJourney | 626/1.000 | 85,8 | 78,6 | 92,7 | 87,0 | 80,7 | 78,8 |
+| CollabDiff | 999/998 | 91,6 | 92,9 | 84,1 | 77,2 | 81,4 | 92,2 |
+| heygen | 1.014/999 | 85,8 | 82,8 | 79,4 | 80,6 | 75,4 | 91,2 |
+| deepfacelab | 1.500/1.029 | 80,5 | 73,3 | 78,3 | 71,1 | 79,5 | 85,9 |
+
+Tiêu chí theo tập (điểm %):
+
+| Tập | ΔAUC L4−P0 [CI] | FNR@FPR5 L4 / P0 (K4) | ΔAUC M4−M2 [CI] |
+|---|---|---|---|
+| stargan | +1,8 [+1,1, +2,6] | 78,0 / 77,5 | +12,7 [+11,2, +14,2] |
+| starganv2 | −7,1 [−8,4, −5,8] | 96,3 / 96,8 | +1,9 [+1,1, +2,8] |
+| styleclip | +3,3 [+2,5, +4,1] | 85,1 / 88,4 | +23,2 [+21,0, +25,3] |
+| whichfaceisreal | −5,4 [−6,7, −3,9] | **74,2 / 56,3** | **−6,3 [−7,9, −4,8]** |
+| MidJourney | +7,2 [+5,4, +8,9] | **76,0 / 32,9** | +5,7 [+4,4, +6,9] |
+| CollabDiff | −1,3 [−2,1, −0,4] | **81,5 / 66,2** | +6,9 [+5,7, +8,1] |
+| heygen | +3,0 [+0,1, +6,3] | 53,4 / 56,7 | −1,2 [−4,9, +2,7] |
+| deepfacelab | +7,2 [+3,6, +11,2] | 48,6 / 47,5 | +7,2 [+4,3, +10,4] |
+
+Thăm dò (post-hoc):
+- starganv2 lặp ảnh (chỉ ~510 ảnh khác nhau mỗi lớp). Gom theo SHA-256 thì CI rộng hơn, nhưng kết luận theo tập không đổi.
+- Các expert gần như đảo trên starganv2 (AUC 41–45) và blending đảo trên whichfaceisreal (37,7).
+
+P3: 3 nhãn G3, ngưỡng chung từ DEV (thăm dò), % ảnh giả bị gọi "Thật":
+
+| Tập | M2 | M4 | P0 | L4 | B | a |
+|---|---|---|---|---|---|---|
+| stargan | 72,8 | 21,4 | 28,5 | 14,8 | 5,9 | 0,3 |
+| starganv2 | 87,1 | 77,1 | 68,8 | 66,6 | 44,4 | 0,0 |
+| styleclip | 81,3 | 6,4 | 39,2 | 6,3 | 0,0 | 0,5 |
+| whichfaceisreal | 35,6 | 2,1 | 36,6 | 6,9 | 0,0 | 0,0 |
+| MidJourney | 26,0 | 0,2 | 23,8 | 5,0 | 0,0 | 0,0 |
+| CollabDiff | 44,1 | 23,1 | 46,0 | 30,8 | 3,4 | 0,2 |
+| heygen | 39,4 | 10,7 | 23,4 | 8,8 | 2,2 | 0,7 |
+| deepfacelab | 21,9 | 8,9 | 14,4 | 8,0 | 1,3 | 3,4 |
+
+- Tỉ lệ "thật bị gọi Giả" và "Không chắc" của từng hệ: xem `p3_tables.md`.
+- a và B gần như không bỏ lọt ảnh giả, nhưng đổi lại có nhiều "Không chắc" hoặc báo nhầm ảnh thật.
 
 ## 10. A30 cùng dữ liệu
 
