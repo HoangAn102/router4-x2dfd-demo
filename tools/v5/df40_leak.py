@@ -46,7 +46,8 @@ def main():
         except OSError:
             pass
     df["size"] = [os.path.getsize(p) for p in df.image_path]
-    cand = {p for p, s in size.items() if s in set(df["size"])}
+    sizes = set(df["size"])
+    cand = {p for p, s in size.items() if s in sizes}
     cache = {}
     for c in CACHES:
         cache.update(dict(pd.read_csv(c).dropna().values))
