@@ -1,0 +1,10 @@
+step,config,median_s,p90_s
+expert,trước (subprocess),17.01826,24.525053
+expert,worker (08/12),0.07449,0.111567
+expert,worker + pad64 (09/12),0.137245,0.22892
+LLaVA,trước (subprocess),9.468415,13.384369
+LLaVA,worker (08/12),9.47919,13.403304
+LLaVA,worker + pad64 (09/12),9.498429999999999,13.417446
+tổng,trước (subprocess),22.37333,36.774284
+tổng,worker (08/12),9.683735,13.533365
+tổng,worker + pad64 (09/12),9.74002,13.665194

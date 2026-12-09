@@ -175,6 +175,30 @@ P3: 3 nhãn G3, ngưỡng chung từ DEV (thăm dò), % ảnh giả bị gọi "
 - Tỉ lệ "thật bị gọi Giả" và "Không chắc" của từng hệ: xem `p3_tables.md`.
 - a và B gần như không bỏ lọt ảnh giả, nhưng đổi lại có nhiều "Không chắc" hoặc báo nhầm ảnh thật.
 
+Theo nhóm giả mạo (THĂM DÒ, `tools/v6/df40_diagnose.py` ⇒ `eval_runs/v6/diag_df40/`; blending…texture = expert calibrated đứng riêng; B = blending):
+
+| Nhóm (README DF40) | Tập | a | P0 | L4 | M4 | M2 | blending | diffusion | frequency | texture |
+|---|---|---|---|---|---|---|---|---|---|---|
+| đổi mặt | deepfacelab | 85,9 | 73,3 | 80,5 | 78,2 | 71,1 | 79,5 | 49,4 | 41,5 | 50,0 |
+| đổi biểu cảm | heygen | 91,2 | 82,7 | 85,8 | 79,4 | 80,6 | 75,4 | 48,9 | 80,7 | 50,0 |
+| tạo nguyên mặt | MidJourney | 78,8 | 78,6 | 85,8 | 92,7 | 87,0 | 80,7 | 74,8 | 92,5 | 56,5 |
+| tạo nguyên mặt | whichfaceisreal | 55,8 | 65,9 | 60,5 | 59,0 | 65,3 | 37,7 | 51,0 | 85,1 | 71,5 |
+| **tạo nguyên mặt: trung bình** | (2 tập) | **67,3** | **72,2** | **73,1** | **75,8** | **76,1** | **59,2** | **62,9** | **88,8** | **64,0** |
+| chỉnh sửa | CollabDiff | 92,2 | 92,9 | 91,6 | 84,1 | 77,2 | 81,4 | 98,1 | 63,1 | 52,1 |
+| chỉnh sửa | stargan | 95,6 | 91,1 | 92,9 | 83,3 | 70,7 | 83,5 | 51,7 | 48,6 | 49,6 |
+| chỉnh sửa | starganv2 | 74,5 | 73,2 | 66,2 | 43,1 | 41,2 | 45,2 | 48,9 | 46,3 | 52,0 |
+| chỉnh sửa | styleclip | 92,4 | 93,5 | 96,8 | 90,2 | 67,0 | 93,3 | 59,6 | 1,3 | 51,6 |
+| **chỉnh sửa: trung bình** | (4 tập) | **88,7** | **87,7** | **86,9** | **75,2** | **64,0** | **75,8** | **64,6** | **39,8** | **51,3** |
+
+- texture ≈ 50 trên 7/8 tập. frequency đảo trên styleclip (1,3), nhưng mạnh ở nhóm tạo nguyên mặt (88,8 trung bình). diffusion chỉ mạnh ở CollabDiff (98,1).
+- Router V3 chọn expert khác nhau giữa ảnh thật và ảnh giả trong cùng tập (styleclip: thật → blending 58,6%, giả → frequency 48,9%). Chi tiết `diag.md`.
+- **Quyết định 10/12 (D2):** dừng L4/M4 làm ứng viên deploy, giữ làm phát hiện; web giữ V3-P0, 2 nhãn.
+
+Hình (`paper/figures/`, `tools/v6/paper_figures.py`; mỗi hình kèm CSV số liệu):
+- `fig_auc_heatmap`: AUC frame hệ × tập (đã xem vs DF40 theo nhóm). L4 không có trên FFPP_test (OR chưa chấm).
+- `fig_fpr_fnr_threshold`: FPR thật / FNR giả theo ngưỡng cho P0, L4, a. Hàng 1: CDF ∪ DFDC ∪ DFDCP_val gộp frame; hàng 2: DF40 gộp. Vạch = t_dev DEV.
+- `fig_latency`: thời gian web trung vị theo bước (trước / worker / worker + pad64).
+
 ## 10. A30 cùng dữ liệu
 
 _Chưa chạy._
