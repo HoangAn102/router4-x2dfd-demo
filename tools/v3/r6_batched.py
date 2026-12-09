@@ -86,7 +86,7 @@ def main():
     ap.add_argument("--frames", type=Path, required=True)
     ap.add_argument("--system", required=True, choices=["V3", "bold", "a"])
     ap.add_argument("--lora")
-    ap.add_argument("--questions", type=Path, help="system a: r6_author_questions.py output")
+    ap.add_argument("--questions", type=Path, help="system a: r6_author_questions.py output; system V3 (optional): question per image_path (V5 A30)")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--splits", default="test,dev")
     ap.add_argument("--bs", type=int, default=16)
@@ -109,7 +109,12 @@ def main():
     df = pd.read_csv(a.frames)
     df = df[df.split.isin(a.splits.split(","))]
     if a.system == "V3":
-        df = df.assign(question=[q(e, c) for e, c in zip(df.V3_expert, df.V3_cal)])
+        if a.questions:  # V5 A30: V3 read-out (training prompt, teacher-forced) with given questions
+            qa = pd.read_csv(a.questions).drop_duplicates("image_path").set_index("image_path").question
+            df = df.assign(question=df.image_path.map(qa))
+            assert df.question.notna().all(), "questions missing for some frames"
+        else:
+            df = df.assign(question=[q(e, c) for e, c in zip(df.V3_expert, df.V3_cal)])
         prompt = W.build_train_prompt
 
         def single(path, question):
