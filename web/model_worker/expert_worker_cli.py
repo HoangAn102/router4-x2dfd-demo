@@ -88,14 +88,29 @@ class FrequencyExpert:
             transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
         self.torch = torch
 
+    # V5 F1/P1: DFFreq's phase attention makes the k=0 / k=W/2 spectrum columns non-Hermitian, and cuFFT's irfft2
+    # treats them differently for batch < 8 vs >= 8 (score difference up to 0.09). Calibrator V3, the Router
+    # teacher and R6/E2 were all scored by run_frequency.py in batches of 64, so every chunk is zero-padded to 64
+    # (scores of the padding are dropped). Padded single images reproduce the batch-64 scores exactly
+    # (eval_runs/v5_freq_batch/FINDINGS.md).
+    PAD_TO = 64
+
+    def pad(self, x):
+        n = x.shape[0]
+        if n < self.PAD_TO:
+            x = self.torch.cat([x, x.new_zeros((self.PAD_TO - n,) + tuple(x.shape[1:]))])
+        return x
+
     def score(self, paths):
         from PIL import Image
         torch, out = self.torch, {}
         with torch.no_grad():
-            for i in range(0, len(paths), 64):
-                chunk = paths[i:i + 64]
-                x = torch.stack([self.tfm(Image.open(p).convert("RGB")) for p in chunk]).cuda(non_blocking=True)
-                for p, s in zip(chunk, torch.sigmoid(self.model(x)).flatten().cpu().tolist()):
+            for i in range(0, len(paths), self.PAD_TO):
+                chunk = paths[i:i + self.PAD_TO]
+                x = torch.stack([self.tfm(Image.open(p).convert("RGB")) for p in chunk])
+                x = self.pad(x)
+                scores = torch.sigmoid(self.model(x.cuda(non_blocking=True))).flatten().cpu().tolist()
+                for p, s in zip(chunk, scores[:len(chunk)]):
                     out[p] = float(s)
         return out
 

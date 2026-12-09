@@ -158,3 +158,30 @@ def test_subprocess_path_untouched_when_off(env, monkeypatch):
     monkeypatch.setattr(Path, "exists", lambda self: True)
     out = run(ec.compute_expert_scores_batch("blending", imgs))
     assert "run_x2.py" in called["cmd"][1] and all(v == (0.5, ec.calibrate("blending", 0.5)) for v in out.values())
+
+
+def test_frequency_pads_every_chunk_to_64_and_drops_padding():
+    """V5 P1: DFFreq scores depend on the cuFFT batch regime (<8 vs >=8); the worker pads to 64 like the
+    batch-64 run that produced calibrator V3, and returns only the real images' scores."""
+    torch = pytest.importorskip("torch")
+    from web.model_worker import expert_worker_cli as W
+
+    seen = []
+
+    class _Model:
+        def __call__(self, x):
+            seen.append(x.shape[0])
+            # logit = mean of each image ⇒ padding (zeros) is distinguishable from the real images
+            return x.flatten(1).mean(1, keepdim=True)
+
+    fe = W.FrequencyExpert.__new__(W.FrequencyExpert)
+    fe.torch, fe.model = torch, _Model()
+    fe.tfm = lambda im: torch.full((3, 4, 4), float(im))
+    imgs = {f"p{i}": i + 1 for i in range(70)}
+    with mock.patch("PIL.Image.open", side_effect=lambda p: mock.Mock(convert=lambda _m: imgs[p])), \
+            mock.patch.object(torch.Tensor, "cuda", lambda self, **k: self):
+        out = fe.score(list(imgs))
+    assert seen == [64, 64]
+    assert len(out) == 70
+    for p, v in imgs.items():
+        assert abs(out[p] - float(torch.sigmoid(torch.tensor(float(v))))) < 1e-6
