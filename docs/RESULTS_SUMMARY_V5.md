@@ -25,7 +25,7 @@
 | Cổng 0 (a so với bài báo) | THĂM DÒ | `eval_runs/v5_standard/REPORT_GATE0.md` |
 | Frequency phụ thuộc lô (F1) | THĂM DÒ | `eval_runs/v5_freq_batch/FINDINGS.md`, `v5_freq_bs1/tables.md`, `v5_freq_pad64/compare_pad64.json` |
 | DF40 (xác nhận) | **PREREG** (`docs/PREREG_V5_CONFIRM_DF40.md`, `abbcf28`) | `eval_runs/v5_df40/` |
-| A30 cùng dữ liệu | PREREG (chưa chạy) | `docs/PLAN_V5_SAME_DATA_BASELINE.md` |
+| A30 cùng dữ liệu | **PREREG** (`docs/PREREG_V5_A30.md`) | `eval_runs/v5_a30/` |
 
 ## 1. Bước 1: M4 so với M2 (AUC frame; Δ ghép cặp)
 
@@ -122,8 +122,101 @@ Bảng giả→Thật / thật→Giả / Không chắc, mức frame:
 
 ## 9. DF40 "unknown" (PREREG, xác nhận)
 
-_Đang chạy. Điền khi xong; xem `eval_runs/v5_df40/tables.md`, `verdict.json`._
+- Dữ liệu: 18.615 frame, 8 tập (e4e bị loại); 55 ảnh không thấy mặt bị loại; 0 ảnh rò rỉ. Chấm 09/12, web commit `eb76545`.
+- Nguồn: `eval_runs/v5_df40/tables.md`, `verdict.json`, `p3_tables.md`.
 
-## 10. A30 cùng dữ liệu
+**Kết luận PREREG:**
+- **H1 (L4 so với P0): KHÔNG ĐẠT.** K1 4/8 (cần ≥ 6); K4 5/8 (cần ≥ 6); K2 và K3 đạt.
+- **H2 (M4 so với M2): KHÔNG ĐẠT.** C1 5/8, Δ âm ở whichfaceisreal và heygen; C2–C4 đạt.
 
-_Chưa chạy._
+AUC frame (%):
+
+| Tập | giả/thật | L4 | P0 | M4 | M2 | B | a |
+|---|---|---|---|---|---|---|---|
+| stargan | 1.483/1.493 | 92,9 | 91,2 | 83,3 | 70,7 | 83,5 | 95,6 |
+| starganv2 | 1.495/1.495 | 66,2 | 73,2 | 43,1 | 41,2 | 45,2 | 74,5 |
+| styleclip | 1.500/988 | 96,8 | 93,5 | 90,2 | 67,0 | 93,3 | 92,4 |
+| whichfaceisreal | 1.001/995 | 60,5 | 65,9 | 59,0 | 65,3 | 37,7 | 55,8 |
+| MidJourney | 626/1.000 | 85,8 | 78,6 | 92,7 | 87,0 | 80,7 | 78,8 |
+| CollabDiff | 999/998 | 91,6 | 92,9 | 84,1 | 77,2 | 81,4 | 92,2 |
+| heygen | 1.014/999 | 85,8 | 82,8 | 79,4 | 80,6 | 75,4 | 91,2 |
+| deepfacelab | 1.500/1.029 | 80,5 | 73,3 | 78,3 | 71,1 | 79,5 | 85,9 |
+
+Tiêu chí theo tập (điểm %):
+
+| Tập | ΔAUC L4−P0 [CI] | FNR@FPR5 L4 / P0 (K4) | ΔAUC M4−M2 [CI] |
+|---|---|---|---|
+| stargan | +1,8 [+1,1, +2,6] | 78,0 / 77,5 | +12,7 [+11,2, +14,2] |
+| starganv2 | −7,1 [−8,4, −5,8] | 96,3 / 96,8 | +1,9 [+1,1, +2,8] |
+| styleclip | +3,3 [+2,5, +4,1] | 85,1 / 88,4 | +23,2 [+21,0, +25,3] |
+| whichfaceisreal | −5,4 [−6,7, −3,9] | **74,2 / 56,3** | **−6,3 [−7,9, −4,8]** |
+| MidJourney | +7,2 [+5,4, +8,9] | **76,0 / 32,9** | +5,7 [+4,4, +6,9] |
+| CollabDiff | −1,3 [−2,1, −0,4] | **81,5 / 66,2** | +6,9 [+5,7, +8,1] |
+| heygen | +3,0 [+0,1, +6,3] | 53,4 / 56,7 | −1,2 [−4,9, +2,7] |
+| deepfacelab | +7,2 [+3,6, +11,2] | 48,6 / 47,5 | +7,2 [+4,3, +10,4] |
+
+Thăm dò (post-hoc):
+- starganv2 lặp ảnh (chỉ ~510 ảnh khác nhau mỗi lớp). Gom theo SHA-256 thì CI rộng hơn, nhưng kết luận theo tập không đổi.
+- Các expert gần như đảo trên starganv2 (AUC 41–45) và blending đảo trên whichfaceisreal (37,7).
+
+P3: 3 nhãn G3, ngưỡng chung từ DEV (thăm dò), % ảnh giả bị gọi "Thật":
+
+| Tập | M2 | M4 | P0 | L4 | B | a |
+|---|---|---|---|---|---|---|
+| stargan | 72,8 | 21,4 | 28,5 | 14,8 | 5,9 | 0,3 |
+| starganv2 | 87,1 | 77,1 | 68,8 | 66,6 | 44,4 | 0,0 |
+| styleclip | 81,3 | 6,4 | 39,2 | 6,3 | 0,0 | 0,5 |
+| whichfaceisreal | 35,6 | 2,1 | 36,6 | 6,9 | 0,0 | 0,0 |
+| MidJourney | 26,0 | 0,2 | 23,8 | 5,0 | 0,0 | 0,0 |
+| CollabDiff | 44,1 | 23,1 | 46,0 | 30,8 | 3,4 | 0,2 |
+| heygen | 39,4 | 10,7 | 23,4 | 8,8 | 2,2 | 0,7 |
+| deepfacelab | 21,9 | 8,9 | 14,4 | 8,0 | 1,3 | 3,4 |
+
+- Tỉ lệ "thật bị gọi Giả" và "Không chắc" của từng hệ: xem `p3_tables.md`.
+- a và B gần như không bỏ lọt ảnh giả, nhưng đổi lại có nhiều "Không chắc" hoặc báo nhầm ảnh thật.
+
+Theo nhóm giả mạo (THĂM DÒ, `tools/v6/df40_diagnose.py` ⇒ `eval_runs/v6/diag_df40/`; blending…texture = expert calibrated đứng riêng; B = blending):
+
+| Nhóm (README DF40) | Tập | a | P0 | L4 | M4 | M2 | blending | diffusion | frequency | texture |
+|---|---|---|---|---|---|---|---|---|---|---|
+| đổi mặt | deepfacelab | 85,9 | 73,3 | 80,5 | 78,2 | 71,1 | 79,5 | 49,4 | 41,5 | 50,0 |
+| đổi biểu cảm | heygen | 91,2 | 82,7 | 85,8 | 79,4 | 80,6 | 75,4 | 48,9 | 80,7 | 50,0 |
+| tạo nguyên mặt | MidJourney | 78,8 | 78,6 | 85,8 | 92,7 | 87,0 | 80,7 | 74,8 | 92,5 | 56,5 |
+| tạo nguyên mặt | whichfaceisreal | 55,8 | 65,9 | 60,5 | 59,0 | 65,3 | 37,7 | 51,0 | 85,1 | 71,5 |
+| **tạo nguyên mặt: trung bình** | (2 tập) | **67,3** | **72,2** | **73,1** | **75,8** | **76,1** | **59,2** | **62,9** | **88,8** | **64,0** |
+| chỉnh sửa | CollabDiff | 92,2 | 92,9 | 91,6 | 84,1 | 77,2 | 81,4 | 98,1 | 63,1 | 52,1 |
+| chỉnh sửa | stargan | 95,6 | 91,1 | 92,9 | 83,3 | 70,7 | 83,5 | 51,7 | 48,6 | 49,6 |
+| chỉnh sửa | starganv2 | 74,5 | 73,2 | 66,2 | 43,1 | 41,2 | 45,2 | 48,9 | 46,3 | 52,0 |
+| chỉnh sửa | styleclip | 92,4 | 93,5 | 96,8 | 90,2 | 67,0 | 93,3 | 59,6 | 1,3 | 51,6 |
+| **chỉnh sửa: trung bình** | (4 tập) | **88,7** | **87,7** | **86,9** | **75,2** | **64,0** | **75,8** | **64,6** | **39,8** | **51,3** |
+
+- texture ≈ 50 trên 7/8 tập. frequency đảo trên styleclip (1,3), nhưng mạnh ở nhóm tạo nguyên mặt (88,8 trung bình). diffusion chỉ mạnh ở CollabDiff (98,1).
+- Router V3 chọn expert khác nhau giữa ảnh thật và ảnh giả trong cùng tập (styleclip: thật → blending 58,6%, giả → frequency 48,9%). Chi tiết `diag.md`.
+- **Quyết định 10/12 (D2):** dừng L4/M4 làm ứng viên deploy, giữ làm phát hiện; web giữ V3-P0, 2 nhãn.
+
+Hình (`paper/figures/`, `tools/v6/paper_figures.py`; mỗi hình kèm CSV số liệu):
+- `fig_auc_heatmap`: AUC frame hệ × tập (đã xem vs DF40 theo nhóm). L4 không có trên FFPP_test (OR chưa chấm).
+- `fig_fpr_fnr_threshold`: FPR thật / FNR giả theo ngưỡng cho P0, L4, a. Hàng 1: CDF ∪ DFDC ∪ DFDCP_val gộp frame; hàng 2: DF40 gộp. Vạch = t_dev DEV.
+- `fig_latency`: thời gian web trung vị theo bước (trước / worker / worker + pad64).
+
+## 10. A30 cùng dữ liệu (PREREG `docs/PREREG_V5_A30.md`, `c31a55f`)
+
+- A30 = LoRA train trên ảnh và câu trả lời SFT V3, nhưng câu hỏi 2 điểm raw của tác giả (không Router). Train 15.000 bước (09/12 15:07–23:43 UTC); chấm 93.693 frame (DFDC 300 video, seed 20261208); read-out teacher-forced.
+- Kiểm read-out batched và single: 63 ảnh, |Δ| trung bình 6,0e-4, lớn nhất 3,6e-3.
+- Nguồn: `eval_runs/v5_a30/tables.md`, `verdict.json`, `metrics.csv`.
+
+**Kết luận PREREG:**
+- **Tác dụng Router (P0 − A30): GIÚP.** Tăng có ý nghĩa ở CDF và DFDCP_val; DFDC không kết luận.
+- **Tác dụng dữ liệu V3 (A30 − a): HẠI.** Giảm có ý nghĩa ở cả 3 tập ngoài miền.
+
+| Tập | AUC A30 | AUC P0 | AUC a | Δ P0−A30 [CI] | Δ A30−a [CI] | FNR / FPR A30 @t_dev |
+|---|---|---|---|---|---|---|
+| CDF | 70,10 | 74,79 | 86,96 | +4,68 [+0,92; +8,29] | −16,85 [−20,78; −13,11] | 73,5 / 4,5 |
+| DFDC (300 video) | 74,33 | 75,06 | 84,19 | +0,73 [−4,00; +5,52] | −9,86 [−14,37; −5,51] | 61,0 / 10,3 |
+| DFDCP_val | 72,77 | 80,79 | 87,66 | +8,03 [+4,14; +11,48] | −14,89 [−18,05; −11,56] | 59,6 / 8,1 |
+| FFPP_test | 82,55 | 92,94 | 89,53 | +10,38 [+7,99; +12,78] | −6,97 [−9,56; −4,55] | 36,5 / 10,5 |
+| DFF_test | 99,82 | 99,59 | 89,87 | −0,24 [−0,38; −0,10] | +9,95 [+8,88; +11,10] | 2,4 / 1,2 |
+
+- t_dev A30 = 0,457137 (DEV).
+- Diễn giải: khoảng cách giữa V3 và X²-DFD gốc ngoài miền **đến từ dữ liệu và câu trả lời SFT V3, không phải từ Router**. Router còn bù lại một phần.
+- ⇒ A30 thua P0 trên tập chuẩn ⇒ **không chấm A30 trên DF40** (điều kiện của việc 1 không thỏa); V6 không dùng nền A30.
