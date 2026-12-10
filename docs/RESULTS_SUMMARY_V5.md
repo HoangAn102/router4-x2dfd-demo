@@ -25,7 +25,7 @@
 | Cổng 0 (a so với bài báo) | THĂM DÒ | `eval_runs/v5_standard/REPORT_GATE0.md` |
 | Frequency phụ thuộc lô (F1) | THĂM DÒ | `eval_runs/v5_freq_batch/FINDINGS.md`, `v5_freq_bs1/tables.md`, `v5_freq_pad64/compare_pad64.json` |
 | DF40 (xác nhận) | **PREREG** (`docs/PREREG_V5_CONFIRM_DF40.md`, `abbcf28`) | `eval_runs/v5_df40/` |
-| A30 cùng dữ liệu | PREREG (chưa chạy) | `docs/PLAN_V5_SAME_DATA_BASELINE.md` |
+| A30 cùng dữ liệu | **PREREG** (`docs/PREREG_V5_A30.md`) | `eval_runs/v5_a30/` |
 
 ## 1. Bước 1: M4 so với M2 (AUC frame; Δ ghép cặp)
 
@@ -199,6 +199,24 @@ Hình (`paper/figures/`, `tools/v6/paper_figures.py`; mỗi hình kèm CSV số 
 - `fig_fpr_fnr_threshold`: FPR thật / FNR giả theo ngưỡng cho P0, L4, a. Hàng 1: CDF ∪ DFDC ∪ DFDCP_val gộp frame; hàng 2: DF40 gộp. Vạch = t_dev DEV.
 - `fig_latency`: thời gian web trung vị theo bước (trước / worker / worker + pad64).
 
-## 10. A30 cùng dữ liệu
+## 10. A30 cùng dữ liệu (PREREG `docs/PREREG_V5_A30.md`, `c31a55f`)
 
-_Chưa chạy._
+- A30 = LoRA train trên ảnh và câu trả lời SFT V3, nhưng câu hỏi 2 điểm raw của tác giả (không Router). Train 15.000 bước (09/12 15:07–23:43 UTC); chấm 93.693 frame (DFDC 300 video, seed 20261208); read-out teacher-forced.
+- Kiểm read-out batched và single: 63 ảnh, |Δ| trung bình 6,0e-4, lớn nhất 3,6e-3.
+- Nguồn: `eval_runs/v5_a30/tables.md`, `verdict.json`, `metrics.csv`.
+
+**Kết luận PREREG:**
+- **Tác dụng Router (P0 − A30): GIÚP.** Tăng có ý nghĩa ở CDF và DFDCP_val; DFDC không kết luận.
+- **Tác dụng dữ liệu V3 (A30 − a): HẠI.** Giảm có ý nghĩa ở cả 3 tập ngoài miền.
+
+| Tập | AUC A30 | AUC P0 | AUC a | Δ P0−A30 [CI] | Δ A30−a [CI] | FNR / FPR A30 @t_dev |
+|---|---|---|---|---|---|---|
+| CDF | 70,10 | 74,79 | 86,96 | +4,68 [+0,92; +8,29] | −16,85 [−20,78; −13,11] | 73,5 / 4,5 |
+| DFDC (300 video) | 74,33 | 75,06 | 84,19 | +0,73 [−4,00; +5,52] | −9,86 [−14,37; −5,51] | 61,0 / 10,3 |
+| DFDCP_val | 72,77 | 80,79 | 87,66 | +8,03 [+4,14; +11,48] | −14,89 [−18,05; −11,56] | 59,6 / 8,1 |
+| FFPP_test | 82,55 | 92,94 | 89,53 | +10,38 [+7,99; +12,78] | −6,97 [−9,56; −4,55] | 36,5 / 10,5 |
+| DFF_test | 99,82 | 99,59 | 89,87 | −0,24 [−0,38; −0,10] | +9,95 [+8,88; +11,10] | 2,4 / 1,2 |
+
+- t_dev A30 = 0,457137 (DEV).
+- Diễn giải: khoảng cách giữa V3 và X²-DFD gốc ngoài miền **đến từ dữ liệu và câu trả lời SFT V3, không phải từ Router**. Router còn bù lại một phần.
+- ⇒ A30 thua P0 trên tập chuẩn ⇒ **không chấm A30 trên DF40** (điều kiện của việc 1 không thỏa); V6 không dùng nền A30.
