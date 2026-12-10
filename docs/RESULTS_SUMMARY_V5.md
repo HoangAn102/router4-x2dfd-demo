@@ -207,6 +207,7 @@ Hình (`paper/figures/`, `tools/v6/paper_figures.py`; mỗi hình kèm CSV số 
 - `fig_auc_heatmap`: AUC frame hệ × tập (đã xem vs DF40 theo nhóm). L4 không có trên FFPP_test (OR chưa chấm).
 - `fig_fpr_fnr_threshold`: FPR thật / FNR giả theo ngưỡng cho P0, L4, a. Hàng 1: CDF ∪ DFDC ∪ DFDCP_val gộp frame; hàng 2: DF40 gộp. Vạch = t_dev DEV.
 - `fig_latency`: thời gian web trung vị theo bước (trước / worker / worker + pad64).
+- `fig_latency_async`: tới kết luận / tới lời giải thích, cờ tắt so với phương án C.
 
 ## 10. A30 cùng dữ liệu (PREREG `docs/PREREG_V5_A30.md`, `c31a55f`)
 

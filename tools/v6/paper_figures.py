@@ -152,6 +152,33 @@ def fig_lat(out):
     plt.close(fig)
 
 
+def fig_async(out):
+    off = pd.read_csv(H / "eval_runs/v6/explain_parity/off1.csv")
+    on = pd.read_csv(H / "eval_runs/v6_timing_async/timing_on.csv")
+    rows = [("cờ tắt", "tới kết luận", off.t_verdict_s), ("cờ tắt", "tới lời giải thích", off.t_explanation_s),
+            ("cờ bật (phương án C)", "tới kết luận", on.t_verdict_s), ("cờ bật (phương án C)", "tới lời giải thích", on.t_explanation_s)]
+    fig, ax = plt.subplots(figsize=(6, 2.9))
+    w = 0.38
+    for i, (cfg, col) in enumerate([("cờ tắt", C1), ("cờ bật (phương án C)", C2)]):
+        v = [r[2].median() for r in rows if r[0] == cfg]
+        b = ax.barh(np.arange(2) + (i - 0.5) * w, v, w * 0.9, color=col, label=cfg)
+        for bb, x in zip(b, v):
+            ax.text(x + 0.15, bb.get_y() + bb.get_height() / 2, f"{x:.2f} s", va="center", fontsize=8, color=TXT)
+    ax.set_yticks(range(2), ["tới kết luận", "tới lời giải thích"])
+    ax.invert_yaxis()
+    ax.set_xlabel("giây (trung vị, 40 ảnh DEV)")
+    ax.grid(axis="x", color=GRID, lw=0.6)
+    ax.set_axisbelow(True)
+    ax.set_xlim(0, 11.5)
+    fig.legend(frameon=False, fontsize=8, loc="upper center", ncol=2)
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
+    pd.DataFrame([dict(config=c, metric=m, median_s=x.median(), p90_s=x.quantile(.9), n=len(x)) for c, m, x in rows]).to_csv(
+        out / "fig_latency_async.csv", index=False)
+    for ext in ("png", "pdf"):
+        fig.savefig(out / f"fig_latency_async.{ext}", dpi=200)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, required=True)
@@ -159,5 +186,6 @@ if __name__ == "__main__":
     o.mkdir(parents=True, exist_ok=True)
     fig_auc(o)
     fig_lat(o)
+    fig_async(o)
     fig_thr(o)
     print("ok")
