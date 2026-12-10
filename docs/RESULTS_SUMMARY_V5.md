@@ -92,6 +92,15 @@ Bảng giả→Thật / thật→Giả / Không chắc, mức frame:
 
 - VRAM web: ~19,0 GB (08/12) và ~21,0 GB sau pad64 (worker frequency 382 → 2.296 MiB).
 
+Phương án C (`EXPLANATION_ASYNC=true`, main `6387181`, 10/12; `eval_runs/v6/explain_parity/parity.json`, `eval_runs/v6_timing_async/summary.json`), 40 ảnh DEV, giây trung vị / p90:
+
+| | tới kết luận | tới lời giải thích |
+|---|---|---|
+| cờ tắt | 9,81 / 13,81 | 9,81 / 13,81 |
+| cờ bật | **0,39 / 0,44** | 9,81 / 13,65 |
+
+- Kiểm tương đương (tiêu chí chốt trước, `docs/CHECK_V6_EXPLAIN_ASYNC.md`): verdict 40/40, điểm lệch 0, lời giải thích trùng 40/40 ⇒ ĐẠT.
+
 ## 6. STD1: giao thức chuẩn, bảng phụ (AUC frame; KHÔNG ĐẠT theo PREREG)
 
 | Tập | M4std | B | M2std | a | P0 | Δ M4std − a |
