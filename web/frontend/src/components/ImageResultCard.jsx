@@ -1,7 +1,27 @@
-import React from 'react';
-import { ShieldCheck, AlertOctagon, AlertTriangle, Brain, Cpu, Compass, Clock, CheckCircle2 } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ShieldCheck, AlertOctagon, AlertTriangle, Brain, Cpu, Compass, Clock, CheckCircle2, Loader2 } from 'lucide-react';
+import { pollExplanation } from '../explanationPoll';
+
+// V5 option C: when the backend runs with EXPLANATION_ASYNC=true the verdict arrives first
+// (provenance.explanation_status === 'pending') and the explanation is fetched afterwards.
+function useAsyncExplanation(result) {
+  const pending = result?.provenance?.explanation_status === 'pending';
+  const requestId = result?.request_id;
+  const [fetched, setFetched] = useState(null);  // {requestId, status, explanation, ...}
+  useEffect(() => {
+    if (!pending || !requestId) return undefined;
+    let cancelled = false;
+    pollExplanation(requestId, { isCancelled: () => cancelled }).then((r) => {
+      if (!cancelled) setFetched({ ...r, requestId });
+    });
+    return () => { cancelled = true; };
+  }, [pending, requestId]);
+  if (!pending) return null;
+  return fetched?.requestId === requestId ? fetched : { status: 'pending' };
+}
 
 export default function ImageResultCard({ result }) {
+  const asyncExplanation = useAsyncExplanation(result);
   if (!result || !result.final) return null;
 
   const isFake = result.final.verdict === 'FAKE';
@@ -17,8 +37,12 @@ export default function ImageResultCard({ result }) {
   const calExpert = ((result.expert?.calibrated_score || 0) * 100).toFixed(1);
 
   // Strict explanation rule: Render only if explanation exists and is non-empty string
-  const explanation = result.final.explanation;
+  const explanationPending = asyncExplanation?.status === 'pending';
+  const explanation = asyncExplanation ? asyncExplanation.explanation : result.final.explanation;
+  const explanationConsistent = asyncExplanation ? asyncExplanation.explanation_consistent : result.final.explanation_consistent;
   const hasExplanation = typeof explanation === 'string' && explanation.trim().length > 0;
+  const explanationMissing = asyncExplanation && !explanationPending && !hasExplanation;
+  const threshold = ((result.final.decision_threshold ?? 0.5) * 100).toFixed(1);
 
   // Presentation-only trust flag from the backend (verdict is unchanged)
   const reliability = result.reliability;
@@ -66,6 +90,21 @@ export default function ImageResultCard({ result }) {
         </div>
       )}
 
+      {/* 2a. Async explanation placeholder (verdict already shown above) */}
+      {(explanationPending || explanationMissing) && (
+        <div className="explanation-block" aria-live="polite">
+          <div className="explanation-header">
+            {explanationPending ? <Loader2 size={20} className="spin" /> : <Brain size={20} />}
+            <span>Phân Tích Lý Luận Từ Mô Hình Đa Phương Thức (LLaVA Reasoning)</span>
+          </div>
+          <p className="explanation-note">
+            {explanationPending
+              ? 'Đang tạo lời giải thích… (kết luận ở trên đã có, thường thêm khoảng 10 giây)'
+              : 'Không lấy được lời giải thích cho ảnh này. Kết luận ở trên không bị ảnh hưởng.'}
+          </p>
+        </div>
+      )}
+
       {/* 2. AI Reasoning & Explanation Block (Strict Gate: Render only if non-null) */}
       {hasExplanation && (
         <div className="explanation-block">
@@ -74,7 +113,7 @@ export default function ImageResultCard({ result }) {
             <span>Phân Tích Lý Luận Từ Mô Hình Đa Phương Thức (LLaVA Reasoning)</span>
           </div>
           <p className="explanation-body">{explanation}</p>
-          {result.final.explanation_consistent === false && (
+          {explanationConsistent === false && (
             <p className="explanation-note">Lời giải thích không nhất quán với kết luận.</p>
           )}
           {result.provenance?.llava_uses_image === 'false' && (
@@ -125,7 +164,7 @@ export default function ImageResultCard({ result }) {
             {fakeProb}% <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>/ 100%</span>
           </div>
           <div className="metric-card-sub">
-            Xác thực: <strong>{realProb}% Thật</strong> • Ngưỡng: <strong>50.0%</strong>
+            Xác thực: <strong>{realProb}% Thật</strong> • Ngưỡng: <strong>{threshold}%</strong>
           </div>
         </div>
       </div>
