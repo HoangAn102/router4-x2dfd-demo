@@ -1,0 +1,82 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>SafeVision tier-1 ONNX bench</title></head><body>
+<script type="module">
+import * as ort from '/ort/ort.wasm.min.mjs';
+ort.env.wasm.wasmPaths = '/ort/';
+ort.env.wasm.numThreads = Math.min(4, navigator.hardwareConcurrency || 1);
+const MEAN = [0.485, 0.456, 0.406], STD = [0.229, 0.224, 0.225];
+
+// Tiền xử lý bằng canvas (bilinear của trình duyệt; khác PIL/cv2 một chút ⇒ đo riêng "đầu-cuối").
+function toTensor(canvas, size) {
+  const d = canvas.getContext('2d').getImageData(0, 0, size, size).data;
+  const t = new Float32Array(3 * size * size);
+  for (let i = 0; i < size * size; i++)
+    for (let c = 0; c < 3; c++) t[c * size * size + i] = (d[4 * i + c] / 255 - MEAN[c]) / STD[c];
+  return new ort.Tensor('float32', t, [1, 3, size, size]);
+}
+function prepRouter(img) {        // Resize(256, cạnh ngắn) → CenterCrop(224)
+  const s = 256 / Math.min(img.width, img.height), w = Math.round(img.width * s), h = Math.round(img.height * s);
+  const c = new OffscreenCanvas(224, 224), x = c.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(img, -Math.round((w - 224) / 2), -Math.round((h - 224) / 2), w, h);
+  return toTensor(c, 224);
+}
+function prepBlend(img) {         // Resize((256,256))
+  const c = new OffscreenCanvas(256, 256), x = c.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(img, 0, 0, 256, 256);
+  return toTensor(c, 256);
+}
+const softmax = a => { const m = Math.max(...a), e = a.map(v => Math.exp(v - m)), s = e.reduce((p, q) => p + q); return e.map(v => v / s); };
+const median = a => { const b = [...a].sort((p, q) => p - q); return b[Math.floor(b.length / 2)]; };
+
+window.runBench = async () => {
+  const ref = await (await fetch('/models/ref.json')).json();
+  const n = ref.images.length, out = { per_image: [] };
+  const tl0 = performance.now();
+  const opt = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
+  const sr = await ort.InferenceSession.create('/models/router.onnx', opt);
+  const tl1 = performance.now();
+  const sb = await ort.InferenceSession.create('/models/blending.onnx', opt);
+  const tl2 = performance.now();
+  out.load_ms = { router: tl1 - tl0, blending: tl2 - tl1 };
+  // (1) cùng tensor với Python: tương đương mô hình
+  const xr = new Float32Array(await (await fetch('/models/inputs_router.f32')).arrayBuffer());
+  const xb = new Float32Array(await (await fetch('/models/inputs_blending.f32')).arrayBuffer());
+  for (let i = 0; i < n; i++) {
+    const r = { i };
+    let t0 = performance.now();
+    const lr = (await sr.run({ input: new ort.Tensor('float32', xr.slice(i * 150528, (i + 1) * 150528), [1, 3, 224, 224]) })).logits.data;
+    r.router_ms = performance.now() - t0;
+    t0 = performance.now();
+    const lb = (await sb.run({ input: new ort.Tensor('float32', xb.slice(i * 196608, (i + 1) * 196608), [1, 3, 256, 256]) })).logits.data;
+    r.blending_ms = performance.now() - t0;
+    const pr = softmax(Array.from(lr)), pb = softmax(Array.from(lb))[1];
+    r.model_router_top1_same = pr.indexOf(Math.max(...pr)) === ref.router_probs[i].indexOf(Math.max(...ref.router_probs[i]));
+    r.model_router_max_abs = Math.max(...pr.map((v, k) => Math.abs(v - ref.router_probs[i][k])));
+    r.model_blend_abs = Math.abs(pb - ref.blending_score[i]);
+    // (2) đầu-cuối: ảnh PNG → canvas JS → mô hình
+    const img = await createImageBitmap(await (await fetch(`/img/${i}`)).blob());
+    t0 = performance.now();
+    const pr2 = softmax(Array.from((await sr.run({ input: prepRouter(img) })).logits.data));
+    const pb2 = softmax(Array.from((await sb.run({ input: prepBlend(img) })).logits.data))[1];
+    r.e2e_ms = performance.now() - t0;
+    r.e2e_router_top1_same = pr2.indexOf(Math.max(...pr2)) === ref.router_probs[i].indexOf(Math.max(...ref.router_probs[i]));
+    r.e2e_router_max_abs = Math.max(...pr2.map((v, k) => Math.abs(v - ref.router_probs[i][k])));
+    r.e2e_blend_abs = Math.abs(pb2 - ref.blending_score[i]);
+    r.e2e_blend_side_same = (pb2 >= 0.5) === (ref.blending_score[i] >= 0.5);
+    out.per_image.push(r);
+    console.log(i, r.router_ms.toFixed(0), r.blending_ms.toFixed(0), r.e2e_blend_abs.toFixed(4));
+  }
+  const P = out.per_image, mx = k => Math.max(...P.map(r => r[k])), cnt = k => P.filter(r => r[k]).length;
+  out.summary = {
+    n, threads: ort.env.wasm.numThreads, load_ms: out.load_ms,
+    model: { router_top1_same: cnt('model_router_top1_same'), router_max_abs_prob: mx('model_router_max_abs'),
+             blending_max_abs_score: mx('model_blend_abs') },
+    e2e_canvas: { router_top1_same: cnt('e2e_router_top1_same'), router_max_abs_prob: mx('e2e_router_max_abs'),
+                  blending_max_abs_score: mx('e2e_blend_abs'), blending_side_0p5_same: cnt('e2e_blend_side_same'),
+                  blending_median_abs: median(P.map(r => r.e2e_blend_abs)) },
+    ms_median: { router: median(P.map(r => r.router_ms)), blending: median(P.map(r => r.blending_ms)), e2e: median(P.map(r => r.e2e_ms)) },
+  };
+  return out;
+};
+</script></body></html>
