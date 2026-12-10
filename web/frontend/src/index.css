@@ -1032,3 +1032,8 @@ body {
   color: var(--text-muted);
   margin-bottom: 20px;
 }
+
+/* V5 option C: async explanation spinner */
+.spin { animation: sv-spin 1s linear infinite; }
+@keyframes sv-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }

@@ -316,6 +316,48 @@ class X2DFDClient:
             )
 
 
+    async def explain(
+        self,
+        image_path: Path,
+        selected_alias: str,
+        calibrated_score: float,
+        verdict: str,
+    ):
+        """Original X2DFD explanation (greedy, same prompt as the score) + R7 consistency flag vs `verdict`.
+
+        Returned exactly as single_image_infer() produces it; the web layer does not modify the model's text.
+        Never raises: the explanation is optional presentation, the detector score stays valid.
+        """
+
+        image_path = Path(image_path).expanduser().resolve(strict=True)
+        prompt = self.build_wfs_prompt(selected_alias, calibrated_score)
+        explanation = None
+        try:
+            exp_response = await self._request(
+                {
+                    "mode": "explain",
+                    "image": str(image_path),
+                    "prompt": prompt,
+                    "lora_dir": self.lora_dir,
+                    "base_model": self.base_model,
+                    "max_new_tokens": self.ORIGINAL_EXPLANATION_MAX_NEW_TOKENS,
+                }
+            )
+            if exp_response.get("ok"):
+                # NO post-processing.
+                explanation = exp_response.get("answer")
+            else:
+                logger.warning("Original X2DFD explanation failed: %s", exp_response.get("error", "unknown"))
+        except Exception as exc:
+            logger.warning("Original X2DFD explanation unavailable: %s", exc)
+
+        # R7: the verdict always comes from the score; a contradicting explanation is only flagged (FE note).
+        exp_label = self.explanation_label(explanation)
+        explanation_consistent = None if exp_label is None else exp_label == verdict
+        if explanation_consistent is False:
+            logger.warning("X2DFD explanation says %s, score verdict %s", exp_label, verdict)
+        return explanation, explanation_consistent
+
     async def infer(
         self,
         image_path: Path,
@@ -389,71 +431,11 @@ class X2DFDClient:
         # Web layer does not modify the model's text.
         # ----------------------------------------------------
 
-        explanation = None
-
+        explanation, explanation_consistent = None, None
         if include_explanation:
-
-            try:
-
-                exp_response = (
-                    await self._request(
-                        {
-                            "mode":
-                                "explain",
-
-                            "image":
-                                str(
-                                    image_path
-                                ),
-
-                            "prompt":
-                                prompt,
-
-                            "lora_dir":
-                                self.lora_dir,
-
-                            "base_model":
-                                self.base_model,
-
-                            "max_new_tokens":
-                                self.ORIGINAL_EXPLANATION_MAX_NEW_TOKENS,
-                        }
-                    )
-                )
-
-                if exp_response.get("ok"):
-
-                    # NO post-processing.
-                    explanation = (
-                        exp_response.get(
-                            "answer"
-                        )
-                    )
-
-                else:
-
-                    logger.warning(
-                        "Original X2DFD explanation failed: %s",
-                        exp_response.get(
-                            "error",
-                            "unknown",
-                        ),
-                    )
-
-            except Exception as exc:
-
-                # Explanation is optional presentation.
-                # Genuine detector score remains valid.
-                logger.warning(
-                    "Original X2DFD explanation unavailable: %s",
-                    exc,
-                )
-
-        # R7: the verdict always comes from the score; a contradicting explanation is only flagged (FE note).
-        exp_label = self.explanation_label(explanation)
-        explanation_consistent = None if exp_label is None else exp_label == verdict
-        if explanation_consistent is False:
-            logger.warning("X2DFD explanation says %s, score verdict %s", exp_label, verdict)
+            explanation, explanation_consistent = await self.explain(
+                image_path, selected_alias, calibrated_score, verdict
+            )
 
         logger.info(
             "FINAL X2DFD: "

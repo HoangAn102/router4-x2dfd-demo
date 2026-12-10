@@ -145,3 +145,27 @@ async def analyze_image_endpoint(file: UploadFile = File(...)):
                     )
                 ).model_dump()
             )
+
+
+@router.get("/explanation/{request_id}")
+async def get_explanation(request_id: str):
+    """V5 option C (EXPLANATION_ASYNC=true): background explanation of an image request.
+
+    status: pending | ready | failed. 404 when the flag is off, the id is unknown, or the entry expired.
+    """
+    from web.model_worker.explanation_store import STORE
+
+    item = STORE.get(request_id) if settings.EXPLANATION_ASYNC else None
+    if item is None:
+        return JSONResponse(
+            status_code=status.HTTP_404_NOT_FOUND,
+            content=ErrorResponse(
+                request_id=request_id,
+                error=ErrorDetail(
+                    code="EXPLANATION_NOT_FOUND",
+                    stage="explanation",
+                    message="Không có lời giải thích cho yêu cầu này (hết hạn hoặc chế độ giải thích sau đang tắt).",
+                ),
+            ).model_dump(),
+        )
+    return {"request_id": request_id, **item}
