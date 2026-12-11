@@ -43,6 +43,7 @@ def main():
     ap.add_argument("--frames-dir", type=Path, required=True)
     ap.add_argument("--scores-dir", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--name", default="V6L1", help="V6L2 = A3 (ảnh augmentation, docs/PREREG_V6_LITE2.md)")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     fr = pd.concat([pd.read_csv(f, dtype={"video": str}) for f in sorted(a.frames_dir.glob("frames_*.csv"))])
@@ -88,10 +89,11 @@ def main():
     assert all(it["conversations"][0]["value"].startswith("<image>\n") and it["conversations"][0]["value"].count("<image>") == 1
                for it in items)
     assert all(Path(it["image"]).is_file() for it in items)
-    sft = a.out / "router4_x2dfd_V6L1_SFT.json"
+    sft = a.out / f"router4_x2dfd_{a.name}_SFT.json"
     json.dump(items, open(sft, "w"), ensure_ascii=False, indent=1)
-    fr.to_csv(a.out / "v6l1_frames_scored.csv", index=False)
-    rep = dict(n=len(items), crop_status=status, by_method=fr.method.value_counts().to_dict(),
+    fr.to_csv(a.out / f"{a.name.lower()}_frames_scored.csv", index=False)
+    rep = dict(n=len(items), name=a.name, crop_status=status,
+               aug=fr.aug.value_counts().to_dict() if "aug" in fr else None, by_method=fr.method.value_counts().to_dict(),
                expert_by_method={f"{m}|{e}": int(n) for (m, e), n in fr.groupby(["method", "expert"]).size().items()},
                leak_val_test=leak, sha256=hashlib.sha256(sft.read_bytes()).hexdigest())
     (a.out / "build_report.json").write_text(json.dumps(rep, indent=1, default=str))
