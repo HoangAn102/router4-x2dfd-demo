@@ -455,6 +455,21 @@ class PersistentExpertPool:
         self._locks = {k: asyncio.Lock() for k in self.RUNTIMES}
         self.load_info = {}
 
+    @staticmethod
+    def device_for(expert: str) -> str:
+        """EXPERT_WORKER_DEVICE: "cuda" | "cpu" | "blending=cpu,texture=cpu" (unlisted -> cuda)."""
+        spec = (settings.EXPERT_WORKER_DEVICE or "cuda").strip().lower()
+        if spec in ("cuda", "cpu"):
+            return spec
+        per = {}
+        for item in spec.split(","):
+            name, sep, dev = item.partition("=")
+            name, dev = name.strip(), dev.strip()
+            if not sep or dev not in ("cuda", "cpu") or name not in PersistentExpertPool.RUNTIMES:
+                raise ExpertInferenceError(f"Bad EXPERT_WORKER_DEVICE entry: {item!r}")
+            per[name] = dev
+        return per.get(expert, "cuda")
+
     @classmethod
     def runtime_of(cls, expert: str) -> str:
         for key, (_, _, experts) in cls.RUNTIMES.items():
@@ -466,10 +481,18 @@ class PersistentExpertPool:
         bin_attr, root_attr, experts = self.RUNTIMES[key]
         root = getattr(settings, root_attr)
         script = self.WORKER_SCRIPT
-        env = SubprocessRunner._sanitize_env({"PYTHONPATH": root})
-        logger.info("Starting persistent expert worker %s (%s)", key, ",".join(experts))
+        device = self.device_for(experts[0])
+        extra = {"PYTHONPATH": root}
+        args = ["--experts", ",".join(experts), "--root", root]
+        if device == "cpu":
+            extra["CUDA_VISIBLE_DEVICES"] = ""
+            args += ["--device", "cpu", "--threads", str(int(settings.EXPERT_CPU_THREADS))]
+        if "frequency" in experts and int(settings.FREQUENCY_PAD_TO) != 64:
+            args += ["--freq-pad", str(int(settings.FREQUENCY_PAD_TO))]
+        env = SubprocessRunner._sanitize_env(extra)
+        logger.info("Starting persistent expert worker %s (%s) on %s", key, ",".join(experts), device)
         proc = await asyncio.create_subprocess_exec(
-            getattr(settings, bin_attr), str(script), "--experts", ",".join(experts), "--root", root,
+            getattr(settings, bin_attr), str(script), *args,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=None, cwd=root, env=env,
             limit=64 * 1024 * 1024,
         )
