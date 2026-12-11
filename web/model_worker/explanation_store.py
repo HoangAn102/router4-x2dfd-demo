@@ -31,6 +31,11 @@ class ExplanationStore:
     def set_pending(self, request_id: str, verdict: str):
         self._set(request_id, status="pending", verdict=verdict, explanation=None, explanation_consistent=None)
 
+    def set_partial(self, request_id: str, verdict: str, partial: str):
+        """V6 streaming: text generated so far (display only; the final text comes with set_ready)."""
+        self._set(request_id, status="streaming", verdict=verdict, explanation=None, explanation_consistent=None,
+                  partial=partial)
+
     def set_ready(self, request_id: str, verdict: str, explanation: Optional[str], consistent: Optional[bool]):
         self._set(request_id, status="ready", verdict=verdict, explanation=explanation,
                   explanation_consistent=consistent)

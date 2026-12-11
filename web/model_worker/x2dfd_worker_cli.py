@@ -116,11 +116,14 @@ def _prepare(question, model_path, model_base, image_path=None):
     return tokenizer, model, input_ids, image_kwargs
 
 
-def _generate(question, model_path, model_base, max_new_tokens, with_scores, image_path=None):
+def _generate(question, model_path, model_base, max_new_tokens, with_scores, image_path=None, streamer=None):
 
     import torch
 
     tokenizer, model, input_ids, image_kwargs = _prepare(question, model_path, model_base, image_path)
+    if streamer is not None:
+        streamer.tokenizer = tokenizer
+        image_kwargs = dict(image_kwargs, streamer=streamer)
 
     with torch.inference_mode():
         out = model.generate(
@@ -218,6 +221,54 @@ def explain_with_train_prompt(question, *, model_path, model_base, max_new_token
     )[0].strip()
 
 
+class PartialTextStreamer:
+    """V6 streaming: HF generate() calls put() with the prompt ids first, then each new token (greedy, batch 1).
+    Every `every` new tokens, `emit(text_so_far)` is called with the decode of the new tokens so far.
+    Display only: the final answer is still decoded from generate()'s output sequences (explain_with_train_prompt),
+    so streaming cannot change the explanation text."""
+
+    def __init__(self, emit, every=4):
+        self.emit, self.every, self.tokenizer = emit, max(int(every), 1), None
+        self.ids, self._first, self._last = [], True, ""
+
+    def put(self, value):
+        if self._first:  # prompt ids (or the empty ids LLaVA passes with inputs_embeds)
+            self._first = False
+            return
+        self.ids.extend(int(v) for v in value.reshape(-1).tolist())
+        if len(self.ids) % self.every == 0:
+            self._flush()
+
+    def end(self):
+        self._flush()
+
+    def _flush(self):
+        text = self.tokenizer.decode(self.ids, skip_special_tokens=True).strip()
+        if text and text != self._last:
+            self._last = text
+            self.emit(text)
+
+
+def explain_stream_with_train_prompt(question, *, model_path, model_base, max_new_tokens=512, image_path=None,
+                                     emit=None, every=4):
+    """Same generate() call as explain_with_train_prompt + a display-only streamer; same final decode."""
+
+    tokenizer, out = _generate(
+        question,
+        model_path,
+        model_base,
+        max_new_tokens,
+        False,
+        image_path,
+        streamer=PartialTextStreamer(emit or (lambda t: None), every),
+    )
+
+    return tokenizer.batch_decode(
+        out.sequences,
+        skip_special_tokens=True,
+    )[0].strip()
+
+
 def _load_infer_function():
 
     return (
@@ -236,6 +287,8 @@ def _run_one(
     lora_dir,
     base_model,
     max_new_tokens,
+    emit=None,
+    stream_every=4,
 ):
 
     image_path = (
@@ -296,6 +349,27 @@ def _run_one(
                 "answer": answer,
             }
 
+        if mode == "explain_stream":
+
+            # V6: partial lines {"partial": ...} are written by `emit` while generating; this final line is the
+            # same text explain mode returns (same generate call and decode).
+            answer = explain_stream_with_train_prompt(
+                prompt,
+                model_path=lora_dir,
+                model_base=base_model,
+                max_new_tokens=max_new_tokens,
+                image_path=str(image_path),
+                emit=emit,
+                every=stream_every,
+            )
+
+            return {
+                "ok": True,
+                "mode": "explain_stream",
+                "answer": answer,
+                "done": True,
+            }
+
         raise ValueError(
             f"Unknown X2DFD mode: {mode}"
         )
@@ -322,6 +396,10 @@ def server_mode(args):
 
         try:
             req = json.loads(raw)
+
+            def emit(text):
+                protocol_out.write(json.dumps({"ok": True, "partial": text}, ensure_ascii=False) + "\n")
+                protocol_out.flush()
 
             response = _run_one(
                 score_fn,
@@ -351,6 +429,8 @@ def server_mode(args):
                         args.max_new_tokens,
                     )
                 ),
+                emit=emit,
+                stream_every=int(req.get("stream_every", 4)),
             )
 
         except Exception as e:

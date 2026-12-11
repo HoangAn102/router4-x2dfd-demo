@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     # V5 option C (docs/DESIGN_V5_TWO_TIER.md §6): return the verdict as soon as the score is read, generate the
     # explanation in the background (GET /api/v1/analyze/explanation/{request_id}). Off by default: unchanged behaviour.
     EXPLANATION_ASYNC: bool = False
+    # V6: while the background explanation is generated, expose the text so far (status "streaming", field
+    # "partial") for the FE to show progressively. Needs EXPLANATION_ASYNC. Final text unchanged.
+    EXPLANATION_STREAM: bool = False
     EXPLANATION_CACHE_TTL_S: int = 600
     EXPLANATION_CACHE_MAX: int = 256
     # Disabled: calibrated floors (blending 0.45, texture 0.56) sit inside 0.4-0.6,

@@ -239,6 +239,7 @@ class X2DFDClient:
     async def _request(
         self,
         payload: dict,
+        on_partial=None,
     ) -> dict:
 
         async with self._request_lock:
@@ -279,19 +280,29 @@ class X2DFDClient:
                     proc.stdin.write(wire)
                     await proc.stdin.drain()
 
-                    raw = await asyncio.wait_for(
-                        proc.stdout.readline(),
-                        timeout=timeout,
-                    )
-
-                    if not raw:
-                        raise BrokenPipeError(
-                            "X2DFD worker closed stdout"
+                    while True:
+                        raw = await asyncio.wait_for(
+                            proc.stdout.readline(),
+                            timeout=timeout,
                         )
 
-                    return json.loads(
-                        raw.decode("utf-8")
-                    )
+                        if not raw:
+                            raise BrokenPipeError(
+                                "X2DFD worker closed stdout"
+                            )
+
+                        msg = json.loads(
+                            raw.decode("utf-8")
+                        )
+                        # V6 streaming: {"partial": ...} lines precede the final response line.
+                        if "partial" in msg and "mode" not in msg:
+                            if on_partial is not None:
+                                try:
+                                    on_partial(msg["partial"])
+                                except Exception as exc:  # display only
+                                    logger.warning("partial explanation callback failed: %s", exc)
+                            continue
+                        return msg
 
                 except (
                     BrokenPipeError,
@@ -322,6 +333,7 @@ class X2DFDClient:
         selected_alias: str,
         calibrated_score: float,
         verdict: str,
+        on_partial=None,
     ):
         """Original X2DFD explanation (greedy, same prompt as the score) + R7 consistency flag vs `verdict`.
 
@@ -333,16 +345,17 @@ class X2DFDClient:
         prompt = self.build_wfs_prompt(selected_alias, calibrated_score)
         explanation = None
         try:
-            exp_response = await self._request(
-                {
-                    "mode": "explain",
-                    "image": str(image_path),
-                    "prompt": prompt,
-                    "lora_dir": self.lora_dir,
-                    "base_model": self.base_model,
-                    "max_new_tokens": self.ORIGINAL_EXPLANATION_MAX_NEW_TOKENS,
-                }
-            )
+            stream = on_partial is not None
+            payload = {
+                "mode": "explain_stream" if stream else "explain",
+                "image": str(image_path),
+                "prompt": prompt,
+                "lora_dir": self.lora_dir,
+                "base_model": self.base_model,
+                "max_new_tokens": self.ORIGINAL_EXPLANATION_MAX_NEW_TOKENS,
+            }
+            # Non-streaming call is byte-identical to V5 (same payload, same _request signature).
+            exp_response = await (self._request(payload, on_partial=on_partial) if stream else self._request(payload))
             if exp_response.get("ok"):
                 # NO post-processing.
                 explanation = exp_response.get("answer")
