@@ -10,6 +10,8 @@ export async function pollExplanation(requestId, {
   timeoutMs = 180000,
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
   isCancelled = () => false,
+  onPartial = null,          // V6 streaming: called with the text generated so far (status "streaming")
+  streamIntervalMs = 300,
 } = {}) {
   const t0 = Date.now();
   for (;;) {
@@ -23,6 +25,12 @@ export async function pollExplanation(requestId, {
     if (res && res.status === 404) return { status: 'expired' };
     if (res && res.ok) {
       const body = await res.json().catch(() => null);
+      if (body && body.status === 'streaming') {
+        if (onPartial && typeof body.partial === 'string') onPartial(body.partial);
+        if (Date.now() - t0 > timeoutMs) return { status: 'timeout' };
+        await sleep(streamIntervalMs);
+        continue;
+      }
       if (body && body.status !== 'pending') return body;
     }
     if (Date.now() - t0 > timeoutMs) return { status: 'timeout' };

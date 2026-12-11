@@ -25,8 +25,11 @@ const srv = http.createServer((q, r) => {
   }
   if (u === '/gpu-api/api/v1/analyze/explanation/req-123') {
     asked += 1;
-    return json(r, asked < 3 ? { request_id: 'req-123', status: 'pending', verdict: 'FAKE', explanation: null, explanation_consistent: null }
-      : { request_id: 'req-123', status: 'ready', verdict: 'FAKE', explanation: 'This image is fake. The face boundary shows blending artifacts.', explanation_consistent: true });
+    const STREAM = process.env.STREAM === '1';
+    if (asked < 3) return json(r, { request_id: 'req-123', status: 'pending', verdict: 'FAKE', explanation: null, explanation_consistent: null });
+    if (STREAM && asked < 8) return json(r, { request_id: 'req-123', status: 'streaming', verdict: 'FAKE', explanation: null,
+      explanation_consistent: null, partial: 'This image is fake. The face'.slice(0, 6 + 4 * (asked - 3)) });
+    return json(r, { request_id: 'req-123', status: 'ready', verdict: 'FAKE', explanation: 'This image is fake. The face boundary shows blending artifacts.', explanation_consistent: true });
   }
   const f = path.join(DIST, u === '/' ? 'index.html' : u);
   if (!f.startsWith(DIST) || !fs.existsSync(f)) { r.writeHead(404); r.end(); return; }
@@ -44,10 +47,16 @@ await page.click('button.btn-primary');
 await page.waitForSelector('.verdict-banner', { timeout: 15000 });
 const pendingShown = await page.getByText('Đang tạo lời giải thích').count();
 await page.screenshot({ path: path.join(OUT, 'fe_async_pending.png'), fullPage: true });
-await page.waitForSelector('.explanation-body', { timeout: 15000 });
+let streamingShown = false;
+if (process.env.STREAM === '1') {
+  await page.waitForSelector('.streaming-text', { timeout: 15000 });
+  streamingShown = true;
+  await page.screenshot({ path: path.join(OUT, 'fe_stream_partial.png'), fullPage: true });
+}
+await page.waitForSelector('.explanation-body:not(.streaming-text)', { timeout: 20000 });
 const thr = await page.getByText('46.1%').count();
 await page.screenshot({ path: path.join(OUT, 'fe_async_ready.png'), fullPage: true });
-const res = { verdict_banner_first: true, pending_placeholder: pendingShown > 0, explanation_after_polls: asked, threshold_shown_46_1: thr > 0, page_errors: errs };
+const res = { streaming_shown: streamingShown, verdict_banner_first: true, pending_placeholder: pendingShown > 0, explanation_after_polls: asked, threshold_shown_46_1: thr > 0, page_errors: errs };
 console.log(JSON.stringify(res));
 await browser.close(); srv.close();
-process.exit(res.pending_placeholder && asked >= 3 && thr > 0 && !errs.length ? 0 : 1);
+process.exit((process.env.STREAM !== '1' || streamingShown) && res.pending_placeholder && asked >= 3 && thr > 0 && !errs.length ? 0 : 1);

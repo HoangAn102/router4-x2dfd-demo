@@ -201,9 +201,13 @@ class LiveModelWorker(BaseModelWorker):
 
     async def _explain_later(self, request_id, image_path, selected_alias, calibrated_score, verdict):
         try:
+            on_partial = None
+            if settings.EXPLANATION_STREAM:
+                def on_partial(text):
+                    EXPLANATIONS.set_partial(request_id, verdict, text)
             async with GpuLock():
                 explanation, consistent = await self.x2dfd_client.explain(
-                    image_path, selected_alias, calibrated_score, verdict
+                    image_path, selected_alias, calibrated_score, verdict, on_partial=on_partial
                 )
             if explanation is None:
                 EXPLANATIONS.set_failed(request_id, verdict, "explanation unavailable")

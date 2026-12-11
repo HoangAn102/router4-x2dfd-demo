@@ -1037,3 +1037,8 @@ body {
 .spin { animation: sv-spin 1s linear infinite; }
 @keyframes sv-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+/* V6 streaming explanation cursor */
+.stream-cursor { display: inline-block; margin-left: 2px; animation: sv-blink 1s steps(1) infinite; color: var(--text-muted); }
+@keyframes sv-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .stream-cursor { animation: none; } }

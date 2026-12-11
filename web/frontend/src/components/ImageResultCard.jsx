@@ -8,16 +8,22 @@ function useAsyncExplanation(result) {
   const pending = result?.provenance?.explanation_status === 'pending';
   const requestId = result?.request_id;
   const [fetched, setFetched] = useState(null);  // {requestId, status, explanation, ...}
+  const [partial, setPartial] = useState(null);  // {requestId, text} while the backend streams (V6)
   useEffect(() => {
     if (!pending || !requestId) return undefined;
     let cancelled = false;
-    pollExplanation(requestId, { isCancelled: () => cancelled }).then((r) => {
+    pollExplanation(requestId, {
+      isCancelled: () => cancelled,
+      onPartial: (text) => { if (!cancelled) setPartial({ requestId, text }); },
+    }).then((r) => {
       if (!cancelled) setFetched({ ...r, requestId });
     });
     return () => { cancelled = true; };
   }, [pending, requestId]);
   if (!pending) return null;
-  return fetched?.requestId === requestId ? fetched : { status: 'pending' };
+  if (fetched?.requestId === requestId) return fetched;
+  if (partial?.requestId === requestId) return { status: 'streaming', partial: partial.text };
+  return { status: 'pending' };
 }
 
 export default function ImageResultCard({ result }) {
@@ -37,11 +43,12 @@ export default function ImageResultCard({ result }) {
   const calExpert = ((result.expert?.calibrated_score || 0) * 100).toFixed(1);
 
   // Strict explanation rule: Render only if explanation exists and is non-empty string
+  const explanationStreaming = asyncExplanation?.status === 'streaming';
   const explanationPending = asyncExplanation?.status === 'pending';
   const explanation = asyncExplanation ? asyncExplanation.explanation : result.final.explanation;
   const explanationConsistent = asyncExplanation ? asyncExplanation.explanation_consistent : result.final.explanation_consistent;
   const hasExplanation = typeof explanation === 'string' && explanation.trim().length > 0;
-  const explanationMissing = asyncExplanation && !explanationPending && !hasExplanation;
+  const explanationMissing = asyncExplanation && !explanationPending && !explanationStreaming && !hasExplanation;
   const threshold = ((result.final.decision_threshold ?? 0.5) * 100).toFixed(1);
 
   // Presentation-only trust flag from the backend (verdict is unchanged)
@@ -102,6 +109,17 @@ export default function ImageResultCard({ result }) {
               ? 'Đang tạo lời giải thích… (kết luận ở trên đã có, thường thêm khoảng 10 giây)'
               : 'Không lấy được lời giải thích cho ảnh này. Kết luận ở trên không bị ảnh hưởng.'}
           </p>
+        </div>
+      )}
+
+      {/* 2b. V6 streaming: text generated so far (display only; replaced by the final text when ready) */}
+      {explanationStreaming && (
+        <div className="explanation-block" aria-live="polite" aria-busy="true">
+          <div className="explanation-header">
+            <Loader2 size={20} className="spin" />
+            <span>Phân Tích Lý Luận Từ Mô Hình Đa Phương Thức (LLaVA Reasoning)</span>
+          </div>
+          <p className="explanation-body streaming-text">{asyncExplanation.partial}<span className="stream-cursor" aria-hidden="true">▍</span></p>
         </div>
       )}
 
