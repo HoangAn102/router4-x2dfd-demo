@@ -101,6 +101,22 @@ Phương án C (`EXPLANATION_ASYNC=true`, main `6387181`, 10/12; `eval_runs/v6/e
 
 - Kiểm tương đương (tiêu chí chốt trước, `docs/CHECK_V6_EXPLAIN_ASYNC.md`): verdict 40/40, điểm lệch 0, lời giải thích trùng 40/40 ⇒ ĐẠT.
 
+Bật trên web thật (11/12, main `e31f697`, `eval_runs/v6/timing_async_live/summary.json`), 40 ảnh DEV, giây trung vị / p90:
+
+| Đường | tới kết luận | tới lời giải thích |
+|---|---|---|
+| local | 0,38 / 0,45 | 9,86 / 13,75 |
+| Render công khai | 1,33 / 1,74 | 11,10 / 15,42 |
+
+Streaming lời giải thích (`EXPLANATION_STREAM`, `3d26c24`; tiêu chí `docs/CHECK_V6_EXPLAIN_STREAM.md`; `eval_runs/v6/stream_parity/parity.json`):
+- Kiểm 10 ảnh DEV: verdict/điểm 10/10 (Δ 0); lời giải thích cuối trùng từng ký tự 10/10 ⇒ ĐẠT.
+- Thời gian tới chữ đầu tiên (giây, trung vị / p90): local 0,96 / 4,10; Render 2,18 / 2,39.
+
+Giảm VRAM (`e6513d4`; tiêu chí `docs/CHECK_V6_VRAM.md`; `eval_runs/v6/vram_parity/run2/parity.json`):
+- blending/texture chạy CPU, frequency độn 8 kèm tự kiểm so với độn 64.
+- Kiểm 40 ảnh DEV: verdict, điểm, expert, điểm hiệu chuẩn trùng 40/40 (Δ 0) ⇒ ĐẠT.
+- VRAM web 21.022 → **17.530 MiB**. Tới kết luận chậm thêm ≤ 0,3 s ở blending/texture.
+
 ## 6. STD1: giao thức chuẩn, bảng phụ (AUC frame; KHÔNG ĐẠT theo PREREG)
 
 | Tập | M4std | B | M2std | a | P0 | Δ M4std − a |
@@ -230,3 +246,35 @@ Hình (`paper/figures/`, `tools/v6/paper_figures.py`; mỗi hình kèm CSV số 
 - t_dev A30 = 0,457137 (DEV).
 - Diễn giải: khoảng cách giữa V3 và X²-DFD gốc ngoài miền **đến từ dữ liệu và câu trả lời SFT V3, không phải từ Router**. Router còn bù lại một phần.
 - ⇒ A30 thua P0 trên tập chuẩn ⇒ **không chấm A30 trên DF40** (điều kiện của việc 1 không thỏa); V6 không dùng nền A30.
+
+## 11. V6-lite lần 1 (A2): SFT của tác giả + câu hỏi Router V3 (PREREG `docs/PREREG_V6_LITE1.md`, `8803959`)
+
+- V6L1 = LoRA mới, recipe V3, trên 28.760 ảnh SFT FF++ của tác giả X²-DFD.
+  - Ảnh dựng lại từ video, cắt mặt đúng chuẩn; bỏ DiffFace vì không có ảnh.
+  - Câu hỏi: expert Router V3 + điểm hiệu chuẩn V3. Câu trả lời: "This image is real|fake." + giải thích gốc của tác giả.
+  - ⇒ So với P0 **chỉ khác dữ liệu SFT**.
+- Train 14.380 bước (11/12 06:28–14:54 UTC); chấm đúng 93.693 frame của A30 + 18.615 frame DF40 (lần dùng thứ hai). Verify 63 frame: verdict 63/63.
+- Nguồn: `eval_runs/v6/v6l1/tables.md`, `verdict.json`, `metrics.csv`.
+
+**Kết luận PREREG: KHÔNG ĐẠT** (AUC ≥ a ở 0/3 tập ngoài miền). Nhưng **V6L1 > P0 ở cả 3 tập ngoài miền với CI > 0**, và trong miền không thua.
+
+| Tập | AUC V6L1 | P0 | a | A30 | Δ V6L1−a [CI] | Δ V6L1−P0 [CI] | FNR / FPR V6L1 @t_dev |
+|---|---|---|---|---|---|---|---|
+| CDF | 79,37 | 74,79 | 86,96 | 70,10 | −7,59 [−9,91; −5,45] | +4,58 [+3,47; +5,76] | 24,9 / 30,9 |
+| DFDC (300 video) | 77,21 | 75,06 | 84,19 | 74,33 | −6,98 [−9,86; −4,11] | +2,15 [+0,92; +3,51] | 28,4 / 33,5 |
+| DFDCP_val | 82,37 | 80,79 | 87,66 | 72,77 | −5,29 [−7,40; −3,23] | +1,57 [+0,76; +2,40] | 20,6 / 31,9 |
+| FFPP_test | 93,49 | 92,94 | 89,53 | 82,55 | +3,96 [+2,37; +5,64] | +0,55 [+0,08; +1,02] | 7,5 / 20,4 |
+| DFF_test | 99,25 | 99,59 | 89,87 | 99,82 | +9,38 [+8,27; +10,53] | −0,34 [−0,47; −0,20] | 3,3 / 7,1 |
+
+- t_dev V6L1 = 0,763484 (Youden trên DEV). FPR ngoài miền tại t_dev cao (31–34%). Ngưỡng Youden trên DEV chưa đủ để triển khai; cần hiệu chuẩn ngưỡng nếu dùng.
+- DF40 unknown (chỉ báo cáo): V6L1 ≥ P0 ở 2/8, ≥ a ở 2/8 tập. Giảm mạnh ở starganv2 (−17,4 so với P0) và CollabDiff (−10,5); tăng ở deepfacelab (+3,7) và MidJourney (+3,3).
+- Diễn giải: SFT của tác giả (chỉ mặt FF++ cắt chuẩn) giúp các tập ghép mặt kiểu FF++/CDF/DFDC. Nhưng nó mất phần ảnh GAN/diffusion mà SFT V3 có (GANGen, DFF). Không hệ nào thắng cả hai nhóm.
+
+## 12. Thăm dò A4 (post-hoc, chỉ DEV)
+
+- **A4a TTA lật ngang** (`eval_runs/v6/a4a_flip/tables.md`; 6.258 ảnh DEV, chấm CPU): AUC M2 +0,46 [+0,12; +0,81] trên FFPP_dev, +0,14 [+0,07; +0,21] trên DFF_val. Expert đơn lẻ: |Δ| ≤ 0,4.
+  - ⇒ Lợi rất nhỏ, thời gian expert gấp đôi ⇒ không đưa vào web.
+- **A4b cắt mặt** (`docs/V6_FACECROP_PIPELINES.md`, `eval_runs/v6/a4b_crop/tables.md`; 1.400 frame FFPP_dev): margin ×1,25 / ×1,35 so với ×1,30 đổi AUC M2 +0,72 [−0,18; +1,59] / +0,08 [−0,76; +0,91].
+  - ⇒ Cách cắt không giải thích khoảng cách ngoài miền.
+  - Phát hiện kèm theo: 16.000/30.000 ảnh SFT V3 không phải mặt đã cắt (TextureDomain 512 JPEG, GANGen 128).
+
