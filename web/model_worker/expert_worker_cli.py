@@ -98,6 +98,9 @@ class FrequencyExpert:
             self.selfcheck = self.check_pad(int(pad_to))
             if self.selfcheck["pass"]:
                 self.PAD_TO = int(pad_to)
+            if not self.cpu:
+                # the pad-64 reference pass of the self-check leaves batch-64 blocks in the caching allocator
+                torch.cuda.empty_cache()
 
     # V6 VRAM: batch >= 8 already uses the same cuFFT regime as 64 (eval_runs/v5_freq_batch: pad8 vs pad64 max
     # |Δ raw| 5.5e-5, |Δ calibrated| 1.6e-10 on 40 DEV images) at ~1/8 of the activation memory. Self-check at start:
