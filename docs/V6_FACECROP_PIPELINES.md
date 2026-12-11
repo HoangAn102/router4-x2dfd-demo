@@ -33,4 +33,13 @@ Mục đích: tìm chỗ lệch giữa ảnh lúc train, lúc chấm và lúc we
   - chấm 4 expert trên CPU;
   - đo |Δ điểm hiệu chuẩn| và ΔAUC so với crop chuẩn ×1,3.
 - Nếu ΔAUC nhỏ (< 0,5 điểm) ⇒ lệch kiểu "khác bản tạo" ở mục 2.2 khó giải thích khoảng cách ngoài miền; nguyên nhân chính nằm ở mục 2.3 và Router.
-- Kết quả (khi chạy): `eval_runs/v6/a4b_crop/`.
+- **Kết quả (11/12, `eval_runs/v6/a4b_crop/tables.md`).** 1.400 frame FFPP_dev (700 video, 2 frame/video). Bản ×1,30 cắt lại trùng crop gốc từng pixel; chấm CPU.
+
+  | Điểm | ×1,25 | ×1,30 | ×1,35 |
+  |---|---|---|---|
+  | AUC blending raw | 86,90 (−0,05 [−0,83, +0,74]) | 86,95 | 87,29 (+0,34 [−0,40, +1,09]) |
+  | AUC M2 | 92,11 (+0,72 [−0,18, +1,59]) | 91,39 | 91,48 (+0,08 [−0,76, +0,91]) |
+  | p95 \|Δ cal M2\| so với ×1,30 | 0,120 | 0 | 0,119 |
+
+  - AUC không nhạy với margin ±0,05: |Δ| < 1 điểm, CI chứa 0. ⇒ Lệch nhỏ về căn chỉnh/margin khó giải thích khoảng cách ngoài miền 10–17 điểm; nguyên nhân chính nhiều khả năng là mục 2.3 (dữ liệu SFT) và Router.
+  - Nhưng từng ảnh thì nhạy: 5% ảnh đổi điểm hiệu chuẩn ≥ 0,12. Ảnh gần ngưỡng có thể đổi kết luận khi crop lệch nhẹ. Đây là lý do nên báo "độ tin cậy thấp" khi crop không đi đường dlib.
