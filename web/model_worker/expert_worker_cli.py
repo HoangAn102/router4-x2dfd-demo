@@ -75,7 +75,7 @@ class X2Expert:
 class FrequencyExpert:
     """DFFreq ResNet-50, as run_frequency.py."""
 
-    def __init__(self, root, device="cuda"):
+    def __init__(self, root, device="cuda", pad_to=64):
         import torch
         from torchvision import transforms
         sys.path.insert(0, str(root))
@@ -92,14 +92,53 @@ class FrequencyExpert:
             transforms.CenterCrop(256), transforms.ToTensor(),
             transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
         self.torch = torch
+        self.PAD_TO = 64
+        self.selfcheck = None
+        if int(pad_to) != 64:
+            self.selfcheck = self.check_pad(int(pad_to))
+            if self.selfcheck["pass"]:
+                self.PAD_TO = int(pad_to)
+
+    # V6 VRAM: batch >= 8 already uses the same cuFFT regime as 64 (eval_runs/v5_freq_batch: pad8 vs pad64 max
+    # |Δ raw| 5.5e-5, |Δ calibrated| 1.6e-10 on 40 DEV images) at ~1/8 of the activation memory. Self-check at start:
+    # 16 seeded synthetic images scored one by one padded to `pad_to` vs padded to 64; any |Δ sigmoid| > tol ⇒ keep 64.
+    SELFCHECK_TOL = 1e-4
+    PAD_TO = 64  # class default (instances may lower it to 8 after a passing self-check)
+
+    def _synthetic(self, n=16, size=256, seed=20261211):
+        import numpy as np
+        from PIL import Image
+        rng = np.random.default_rng(seed)
+        yy, xx = np.mgrid[0:size, 0:size] / size
+        ims = []
+        for _ in range(n):
+            a, b, c = rng.uniform(0, 1, 3)
+            base = np.stack([np.sin(2 * np.pi * (a * xx + b * yy) + k) for k in range(3)], -1) * 0.35 + 0.5
+            img = np.clip(base + rng.normal(0, c * 0.15, (size, size, 3)), 0, 1)
+            ims.append(Image.fromarray((img * 255).astype("uint8")))
+        return ims
+
+    def _score_tensors(self, xs, pad_to):
+        torch, out = self.torch, []
+        with torch.no_grad():
+            for x in xs:
+                b = x.unsqueeze(0)
+                b = torch.cat([b, b.new_zeros((pad_to - 1,) + tuple(b.shape[1:]))])
+                b = b if self.cpu else b.cuda(non_blocking=True)
+                out.append(float(torch.sigmoid(self.model(b)).flatten()[0].cpu()))
+        return out
+
+    def check_pad(self, pad_to):
+        xs = [self.tfm(im) for im in self._synthetic()]
+        a, b = self._score_tensors(xs, pad_to), self._score_tensors(xs, 64)
+        d = max(abs(u - v) for u, v in zip(a, b))
+        return {"pad_to": pad_to, "n": len(xs), "max_abs": d, "tol": self.SELFCHECK_TOL, "pass": d <= self.SELFCHECK_TOL}
 
     # V5 F1/P1: DFFreq's phase attention makes the k=0 / k=W/2 spectrum columns non-Hermitian, and cuFFT's irfft2
     # treats them differently for batch < 8 vs >= 8 (score difference up to 0.09). Calibrator V3, the Router
     # teacher and R6/E2 were all scored by run_frequency.py in batches of 64, so every chunk is zero-padded to 64
     # (scores of the padding are dropped). Padded single images reproduce the batch-64 scores exactly
     # (eval_runs/v5_freq_batch/FINDINGS.md).
-    PAD_TO = 64
-
     def pad(self, x):
         n = x.shape[0]
         if n < self.PAD_TO:
@@ -160,11 +199,11 @@ class TextureExpert:
         return out
 
 
-def build(name, root, device="cuda"):
+def build(name, root, device="cuda", freq_pad=64):
     if name in ("blending", "diffusion"):
         return X2Expert(name, root, device)
     if name == "frequency":
-        return FrequencyExpert(root, device)
+        return FrequencyExpert(root, device, freq_pad)
     if name == "texture":
         return TextureExpert(root, device)
     raise ValueError(name)
@@ -176,6 +215,7 @@ def main():
     ap.add_argument("--root", required=True, help="expert project root (cwd of the subprocess wrapper)")
     ap.add_argument("--device", default="cuda", choices=["cuda", "cpu"])
     ap.add_argument("--threads", type=int, default=0, help="torch CPU threads (cpu device; 0 = torch default)")
+    ap.add_argument("--freq-pad", type=int, default=64, choices=[8, 64], help="frequency batch padding (8 needs self-check)")
     a = ap.parse_args()
     if a.device == "cpu" and a.threads > 0:
         import torch
@@ -186,13 +226,17 @@ def main():
     try:
         for name in a.experts.split(","):
             t0 = time.time()
-            experts[name] = build(name, a.root, a.device)
+            experts[name] = build(name, a.root, a.device, a.freq_pad)
             load_s[name] = round(time.time() - t0, 3)
     except Exception as e:
         traceback.print_exc()
         send({"ok": False, "error_type": type(e).__name__, "error": str(e)})
         return 1
-    send({"ok": True, "ready": sorted(experts), "load_s": load_s, "pid": os.getpid(), "device": a.device})
+    hello = {"ok": True, "ready": sorted(experts), "load_s": load_s, "pid": os.getpid(), "device": a.device}
+    if "frequency" in experts:
+        hello["freq_pad"] = experts["frequency"].PAD_TO
+        hello["freq_selfcheck"] = experts["frequency"].selfcheck
+    send(hello)
     for line in sys.stdin:
         if not line.strip():
             continue

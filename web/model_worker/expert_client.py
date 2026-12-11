@@ -487,6 +487,8 @@ class PersistentExpertPool:
         if device == "cpu":
             extra["CUDA_VISIBLE_DEVICES"] = ""
             args += ["--device", "cpu", "--threads", str(int(settings.EXPERT_CPU_THREADS))]
+        if "frequency" in experts and int(settings.FREQUENCY_PAD_TO) != 64:
+            args += ["--freq-pad", str(int(settings.FREQUENCY_PAD_TO))]
         env = SubprocessRunner._sanitize_env(extra)
         logger.info("Starting persistent expert worker %s (%s) on %s", key, ",".join(experts), device)
         proc = await asyncio.create_subprocess_exec(

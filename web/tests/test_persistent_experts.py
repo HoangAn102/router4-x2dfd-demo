@@ -220,3 +220,34 @@ def test_cpu_worker_hides_gpu_and_cuda_worker_unchanged(env, monkeypatch):
     lines = sorted((root / "devices.log").read_text().splitlines())
     # cpu worker: --device cpu --threads 6 and no visible GPU; cuda worker: default args, env passed through
     assert lines == ["blending cuda 0 '0'", "texture cpu 6 ''"]
+
+
+def _fe_with(torch, model, cpu=True):
+    from torchvision import transforms
+    from web.model_worker import expert_worker_cli as W
+    fe = W.FrequencyExpert.__new__(W.FrequencyExpert)
+    fe.torch, fe.model, fe.cpu, fe.PAD_TO, fe.selfcheck = torch, model, cpu, 64, None
+    fe.tfm = transforms.Compose([transforms.CenterCrop(256), transforms.ToTensor()])
+    return fe
+
+
+def test_frequency_pad8_selfcheck_pass_and_fallback():
+    """V6 VRAM: pad 8 is kept only if it reproduces pad 64 on the seeded synthetic images."""
+    torch = pytest.importorskip("torch")
+
+    def batch_independent(x):          # same score whatever the batch size ⇒ pass
+        return x.flatten(1).mean(1, keepdim=True)
+
+    def batch_dependent(x):            # score depends on batch size (like cuFFT < 8 vs >= 8) ⇒ fail
+        return x.flatten(1).mean(1, keepdim=True) + (0.0 if x.shape[0] >= 64 else 0.05)
+
+    ok = _fe_with(torch, batch_independent).check_pad(8)
+    assert ok["pass"] and ok["n"] == 16 and ok["max_abs"] <= 1e-4
+    bad = _fe_with(torch, batch_dependent).check_pad(8)
+    assert not bad["pass"] and bad["max_abs"] > 1e-4
+
+
+def test_frequency_pad_default_and_flag(monkeypatch):
+    assert settings.FREQUENCY_PAD_TO == 64
+    from web.model_worker import expert_worker_cli as W
+    assert "--freq-pad" in open(W.__file__).read()

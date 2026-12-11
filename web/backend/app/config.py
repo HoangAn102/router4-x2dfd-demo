@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     # hold no VRAM. Only used when EXPERT_PERSISTENT_WORKERS is on.
     EXPERT_WORKER_DEVICE: str = "cuda"
     EXPERT_CPU_THREADS: int = 8
+    # V6 VRAM: frequency worker batch padding, 64 (default, unchanged) or 8 (≈1/8 activation memory). With 8 the
+    # worker self-checks pad8 == pad64 at start (|Δ| ≤ 1e-4 on 16 seeded images) and falls back to 64 otherwise.
+    FREQUENCY_PAD_TO: int = 64
     # Disabled: calibrated floors (blending 0.45, texture 0.56) sit inside 0.4-0.6,
     # so this flagged 51% of REAL val images (152/300). Keep 0.0 unless re-validated.
     EXPERT_NEUTRAL_BAND: float = 0.0
