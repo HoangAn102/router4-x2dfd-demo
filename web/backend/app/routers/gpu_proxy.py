@@ -1,3 +1,5 @@
+import time
+
 import httpx
 
 from fastapi import APIRouter, Request
@@ -136,6 +138,8 @@ async def proxy_gpu_api(
         )
     )
 
+    t_up = time.perf_counter()
+
     try:
 
         upstream = await client.send(
@@ -171,6 +175,7 @@ async def proxy_gpu_api(
     for key in (
         "cache-control",
         "x-request-id",
+        "server-timing",
     ):
         if key in upstream.headers:
             response_headers[key] = (
@@ -181,6 +186,14 @@ async def proxy_gpu_api(
         upstream.headers.get(
             "content-type"
         )
+    )
+
+    # V7 A1: time from forwarding the request to upstream response headers,
+    # i.e. Render -> tunnel -> GPU server -> back (includes body relay + server work).
+    up_ms = (time.perf_counter() - t_up) * 1000
+    prev = response_headers.get("server-timing")
+    response_headers["server-timing"] = (
+        (prev + ", " if prev else "") + f"proxy_upstream;dur={up_ms:.1f}"
     )
 
     # SAFEVISION_PROXY_DECOMPRESSION_V1

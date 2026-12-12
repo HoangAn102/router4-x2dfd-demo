@@ -1,3 +1,4 @@
+import time
 import asyncio
 import csv
 import json
@@ -327,10 +328,14 @@ class ExpertClient:
 
         if settings.EXPERT_PERSISTENT_WORKERS:
             raw_scores = await self._persistent_pool().score(expert, paths)
-            return {
+            t_cal = time.perf_counter()
+            scored = {
                 str(p): (raw_scores[str(p)], self.calibrate(expert, raw_scores[str(p)]))
                 for p in paths
             }
+            # V7 A1: calibration time, reported separately in timing_ms / Server-Timing.
+            self.last_calibration_ms = (time.perf_counter() - t_cal) * 1000
+            return scored
 
         with tempfile.TemporaryDirectory(
             prefix=f"safevision_{expert}_batch_"

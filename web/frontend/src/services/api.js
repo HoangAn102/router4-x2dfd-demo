@@ -4,6 +4,8 @@
  * Browser -> SAME ORIGIN Render -> GPU proxy -> PTNK GPU.
  */
 
+import { postFormWithTiming, summarizeTiming } from '../uploadTiming.js';
+
 const API_BASE = '/gpu-api/api/v1';
 
 
@@ -142,25 +144,32 @@ export async function checkReadiness() {
 }
 
 
-export async function analyzeImage(file) {
+export async function analyzeImage(file, { now = () => globalThis.performance.now() } = {}) {
+  const tClick = now();
+  const upload = file;  // V7 A2 may replace this with a downscaled copy
   const body = new FormData();
 
   body.append(
     'file',
-    file
+    upload
   );
 
-  const res = await safeFetch(
-    `${API_BASE}/analyze/image`,
-    {
-      method: 'POST',
-      body,
-    }
-  );
+  const tSend = now();
+  let res;
+  try {
+    res = await postFormWithTiming(`${API_BASE}/analyze/image`, body, { now });
+  } catch (err) {
+    throw new ApiError(
+      'Không thể kết nối đến máy chủ giám định AI.',
+      {
+        code: 'NETWORK_ERROR',
+        stage: 'request_pipeline',
+        details: err?.message || 'Browser network error',
+      }
+    );
+  }
 
-  const data = await res
-    .json()
-    .catch(() => null);
+  const data = res.data;
 
   if (!res.ok) {
 
@@ -173,6 +182,13 @@ export async function analyzeImage(file) {
       detail
     );
   }
+
+  const clientTiming = summarizeTiming(tClick, tSend, res);
+  if (data && typeof data === 'object') data.client_timing = clientTiming;
+  if (typeof window !== 'undefined') {
+    (window.__svTimings = window.__svTimings || []).push(clientTiming);
+  }
+  console.info('[timing]', clientTiming);
 
   return data;
 }
