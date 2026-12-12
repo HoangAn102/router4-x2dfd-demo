@@ -5,6 +5,11 @@ Viết 12/12/2026, **trước khi có dữ liệu**: máy chủ chưa có token 
 - Luật ở §4–§5 và ngưỡng ở §3 **không đổi** khi điền.
 - **Chưa chấm.** Chấm cần chủ dự án duyệt (yêu cầu 12/12).
 
+## 0. Điều kiện sử dụng dữ liệu (chủ dự án, 12/12)
+- Quyền truy cập trên Hugging Face đang **chờ duyệt**.
+- Deepfake-Eval-2024 **CHỈ dùng để đánh giá, CẤM train**, kể cả hiệu chuẩn, chọn ngưỡng, chọn checkpoint hay chưng cất (addon C3).
+- Không đưa ảnh của tập này vào bất kỳ tập train/DEV nào.
+
 ## 1. Mục đích
 Xác nhận trên một tập **chưa dùng lần nào** (ảnh ngoài đời, nhiều nguồn) các kết luận định hướng từ tập chuẩn đã xem:
 - (a) V6L2 hơn P0 về AUC;
