@@ -270,6 +270,26 @@ Hình (`paper/figures/`, `tools/v6/paper_figures.py`; mỗi hình kèm CSV số 
 - DF40 unknown (chỉ báo cáo): V6L1 ≥ P0 ở 2/8, ≥ a ở 2/8 tập. Giảm mạnh ở starganv2 (−17,4 so với P0) và CollabDiff (−10,5); tăng ở deepfacelab (+3,7) và MidJourney (+3,3).
 - Diễn giải: SFT của tác giả (chỉ mặt FF++ cắt chuẩn) giúp các tập ghép mặt kiểu FF++/CDF/DFDC. Nhưng nó mất phần ảnh GAN/diffusion mà SFT V3 có (GANGen, DFF). Không hệ nào thắng cả hai nhóm.
 
+## 11b. V6-lite lần 2 (A3): V6L1 + augmentation nén/thu nhỏ (PREREG `docs/PREREG_V6_LITE2.md`, `e785d2c`)
+
+- Cùng 28.760 mẫu; 50% ảnh bị làm xấu (JPEG q30–90 / thu nhỏ ×0,4–0,9 / cả hai, seed 20261212). Router + expert chấm lại trên ảnh mới.
+- Train 11/12 19:34 – 12/12 03:55 UTC; cùng frame chấm. Verify 63/63.
+- Nguồn: `eval_runs/v6/v6l2/tables.md`, `verdict.json`.
+
+**Kết luận PREREG: KHÔNG ĐẠT** (AUC ≥ a ở 0/3 tập ngoài miền). Hơn P0 và V6L1 ở các tập ghép mặt.
+
+| Tập | AUC V6L2 | V6L1 | P0 | a | Δ V6L2−a [CI] | Δ V6L2−P0 [CI] | FNR / FPR @t_dev |
+|---|---|---|---|---|---|---|---|
+| CDF | 81,35 | 79,37 | 74,79 | 86,96 | −5,60 [−7,62; −3,70] | +6,57 [+4,64; +8,55] | 29,8 / 23,1 |
+| DFDC (300 video) | 78,76 | 77,21 | 75,06 | 84,19 | −5,43 [−7,76; −3,07] | +3,70 [+1,32; +6,12] | 28,4 / 29,7 |
+| DFDCP_val | 85,86 | 82,37 | 80,79 | 87,66 | −1,80 [−3,42; −0,19] | +5,07 [+3,28; +6,78] | 16,7 / 30,7 |
+| FFPP_test | 94,65 | 93,49 | 92,94 | 89,53 | +5,13 [+3,53; +6,77] | +1,72 [+0,94; +2,65] | 8,5 / 17,5 |
+| DFF_test | 97,66 | 99,25 | 99,59 | 89,87 | +7,78 [+6,69; +8,87] | −1,93 [−2,34; −1,55] | 9,1 / 6,2 |
+
+- t_dev V6L2 = 0,685949.
+- DF40 unknown (lần dùng thứ ba, chỉ báo cáo): V6L2 ≥ P0 ở 3/8 (stargan, deepfacelab +9,3, MidJourney), ≥ a ở 1/8. Thua nặng whichfaceisreal −18,0 và CollabDiff −13,1 so với P0.
+- Tóm tắt nhánh V6-lite: đổi dữ liệu SFT kéo hệ lên rõ ở deepfake ghép mặt; augmentation nén thêm 1,5–3,5 điểm. Nhưng hệ mất ảnh GAN/diffusion tạo nguyên mặt và chưa vượt X²-DFD gốc. Dừng theo PREREG.
+
 ## 12. Thăm dò A4 (post-hoc, chỉ DEV)
 
 - **A4a TTA lật ngang** (`eval_runs/v6/a4a_flip/tables.md`; 6.258 ảnh DEV, chấm CPU): AUC M2 +0,46 [+0,12; +0,81] trên FFPP_dev, +0,14 [+0,07; +0,21] trên DFF_val. Expert đơn lẻ: |Δ| ≤ 0,4.
