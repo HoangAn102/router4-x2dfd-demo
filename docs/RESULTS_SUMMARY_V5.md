@@ -336,3 +336,80 @@ Hình (`paper/figures/`, `tools/v6/paper_figures.py`; mỗi hình kèm CSV số 
 - JS (onnxruntime-web, Chromium 153) so với Python, 300 ảnh: thấy mặt trùng 300/300, |ΔB| p95 0,031, cảnh báo trùng 288/295.
 - Thời gian mỗi ảnh (CPU máy chủ): 1 luồng 2,14 s, 2,16 giây CPU; 4 luồng 0,80 s, 3,37 giây CPU. Tải mô hình 4,1 s. Gói extension 311 MB.
 
+
+## 15. V7 (12/12, "ULTIMATE PROMPT") — tốc độ, ba nhãn, addon 0.3.0, đời thực
+> Nhãn: **PREREG** = luật viết trước (`docs/GATE_V7_SPEED.md`, `docs/PREREG_V7_ADDON.md`, `docs/PREREG_V7_SERVER.md`); **ĐỊNH HƯỚNG** = tập đã xem/DF40; số "trong mẫu" ghi rõ.
+
+### 15.1 Tốc độ web (PREREG gate; curl, trung vị 10 lần)
+
+| Đường | 1 MP trước | 1 MP sau sửa 2 | 12 MP trước | 12 MP sau sửa 2 |
+|---|---|---|---|---|
+| local | 1,37 s | 1,28 s | 9,35 s | 5,70 s |
+| tunnel | 1,69 s | 1,58 s | 9,75 s | 6,02 s |
+| Render | 2,90 s | 2,74 s | 12,25 s | 8,65 s |
+
+Nguồn: `eval_runs/v7/a1_before_main/summary.json`, `a2_branch/summary_d1024.json`.
+
+- **Theo bước** (12 MP, trước): decode 4,58 s (trong đó ghi PNG mức 6 mất 4,1 s), dlib 4,06 s, router 0,10 s, expert 0,16 s, LLaVA 0,21 s.
+- **Gate các sửa:**
+
+  | Sửa | Kết quả | Chi tiết |
+  |---|---|---|
+  | Sửa 2: dlib trên bản ≤ 1024 | **đạt** | nhãn 90/90 |
+  | Sửa 2b: PNG mức 1 | đạt | không mất dữ liệu, pixel trùng |
+  | Sửa 1: FE thu nhỏ 1600 | **trượt** | x4 36/40, exif 9/10 |
+  | Sửa 1: FE thu nhỏ 2048 | **trượt** | x4 39/40; một ảnh thật bị gọi Giả 0,97 |
+
+  ⇒ Bỏ hướng FE thu nhỏ. Sửa 3 (FE gọi thẳng tunnel) chờ Render deploy.
+- **Click→verdict thật**, Chromium, trang Render, backend `b0241bc`: 12 MP 5,00 s (p90 5,82); 1 MP 2,21 s (`eval_runs/v7/a3_before/`).
+  - Mục tiêu ≤ 1,5 s cho 12 MP chưa đạt.
+- Edge tunnel: Cloudflare SIN.
+
+### 15.2 Ba nhãn P0 (luật B2, PREREG; DF40 = định hướng)
+- t_low 0,1176 (FNR_DEV 5%), t_high 0,8977 (FPR_DEV 5%). Đạt 8/8 DF40 ⇒ bật trên web (`b0241bc`).
+- Bảng đủ: `eval_runs/v7/b2_three_label/tables.md`.
+- Ví dụ (thật→Giả / giả→Thật, 2 nhãn → 3 nhãn):
+
+  | Tập | thật→Giả | giả→Thật | Không chắc |
+  |---|---|---|---|
+  | deepfacelab | 34,4 → 17,8 | 27,8 → 14,4 | 33,8% |
+  | CDF | 19,9 → 12,1 | 45,8 → 25,8 | 29,7% |
+
+### 15.3 Addon 0.3.0 (PREREG_V7_ADDON; DEV-máy = 1.800 khung)
+- **int8** (gate: AUC giảm ≤ 0,5 điểm, r ≥ 0,99): **trượt**.
+  - MatMul int8: AUC 0,801 → 0,756, r = 0,914; ConvInteger không chạy được.
+  - ⇒ Giữ fp32.
+- **YuNet vs dlib** (IoU ≥ 0,8): **trượt**, trung vị 0,712 ⇒ giữ YuNet (pipeline tầng 1 đã có số riêng).
+- **Gói:** 311 MB → **3,23 MB**; mô hình tải lần đầu, kiểm SHA-256. E2E 17/17 (`eval_runs/v7/ext_030_e2e/`).
+- **Hai tầng với blending fp32** (trong mẫu, `eval_runs/v7/c3_two_tier/blending_fp32/`):
+  - quyết trên máy 32,1% (FPR 1,5%, FNR 3,1%);
+  - phần còn lại gửi P0, 3 nhãn ⇒ FPR 5,6%, FNR 7,7%, không chắc 17,3%.
+- **Học trò C3(i):** [chưa đo].
+
+### 15.4 Server: ghép P0 + a (D1, ĐỊNH HƯỚNG; xác nhận = Deepfake-Eval-2024, chưa chấm)
+- s = (P0 + a_cal)/2:
+  - AUC tăng ở 11/13 tập;
+  - FNR giảm ở 13/13 tập;
+  - FPR tăng có ý nghĩa ở 9/13 tập.
+  - ⇒ Đạt cả 2 tiêu chí ở 4/13 (`eval_runs/v7/d1_fusion/tables.md`).
+- VRAM multi-adapter: [chưa đo].
+
+### 15.5 Suy giảm kiểu mạng xã hội (D2, PREREG; ngưỡng từ DEV sạch)
+Addon tầng 1 (DEV-máy):
+
+| Mức | AUC | giả→Thật | thật→Giả |
+|---|---|---|---|
+| sạch | 0,801 | 3,1% | 1,5% |
+| JPEG q50 | 0,697 | 17,7% | — |
+| messenger 2× | 0,710 | 16,5% | — |
+| thu 0,5× | — | — | **10,0%** |
+
+- Nguồn: `eval_runs/v7/d2_degrade/tables.md`.
+- P0 (server): [chưa đo].
+
+### 15.6 So sánh công bằng a / A30 / P0 (D3; nguồn §10)
+`eval_runs/v7/d3_fair/tables.md`.
+
+- **Trong miền** (FFPP_test, DFF_test): P0 tốt nhất hoặc gần tốt nhất về AUC.
+- **Ngoài miền** (CDF, DFDC, DFDCP): a tốt nhất.
+- A30 (cùng dữ liệu SFT với P0, không Router) có FNR 60–74%. Router + định dạng câu hỏi giúp P0 giảm FNR, đổi lại FPR cao hơn.
