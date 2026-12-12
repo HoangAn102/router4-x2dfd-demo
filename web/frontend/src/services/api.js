@@ -5,6 +5,7 @@
  */
 
 import { postFormWithTiming, summarizeTiming } from '../uploadTiming.js';
+import { prepareUpload } from '../prepareUpload.js';
 
 const API_BASE = '/gpu-api/api/v1';
 
@@ -146,7 +147,8 @@ export async function checkReadiness() {
 
 export async function analyzeImage(file, { now = () => globalThis.performance.now() } = {}) {
   const tClick = now();
-  const upload = file;  // V7 A2 may replace this with a downscaled copy
+  // V7 A2: shrink large photos (longest side > 1600 → 1600, JPEG 0.92, EXIF applied) before upload.
+  const { file: upload, info: prepareInfo } = await prepareUpload(file);
   const body = new FormData();
 
   body.append(
@@ -184,6 +186,7 @@ export async function analyzeImage(file, { now = () => globalThis.performance.no
   }
 
   const clientTiming = summarizeTiming(tClick, tSend, res);
+  clientTiming.prepare = prepareInfo;
   if (data && typeof data === 'object') data.client_timing = clientTiming;
   if (typeof window !== 'undefined') {
     (window.__svTimings = window.__svTimings || []).push(clientTiming);

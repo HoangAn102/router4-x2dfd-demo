@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     FACE_CROP_ENABLED: bool = True
     FACE_CROP_SCALE: float = 1.3
     FACE_CROP_SIZE: int = 256
+    # V7 A2: run the dlib face detector on a copy with longest side <= this (0 = off, full resolution).
+    FACE_DETECT_MAX_SIDE: int = 0
     FACE_MIN_SIZE: int = 60
     # Fallback when strict Haar finds no face (OpenCV YuNet, MIT, opencv_zoo 2023mar).
     # 2026-10-26: found the face on 2/3 phone selfies Haar missed, 0/39 hits on face-free images.
