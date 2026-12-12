@@ -34,7 +34,7 @@ async function analyze(item, apiBase) {
     try { bmp = await bitmapFrom(item.url); } catch (e) { return { error: 'fetch' }; }
     const r = await m.analyze(bmp, bmp.width, bmp.height);
     bmp.close();
-    const out = { face: r.face, alert: r.alert, B: r.B ?? null, ms: r.ms };
+    const out = { face: r.face, alert: r.alert, label3: r.label3 ?? null, B: r.B ?? null, ms: r.ms };
     if (cache.size >= 500) cache.delete(cache.keys().next().value);
     cache.set(item.url, out);
     return out;
@@ -46,7 +46,7 @@ async function analyze(item, apiBase) {
       rs.push(await m.analyze(bmp, bmp.width, bmp.height));
       bmp.close();
     }
-    const agg = Tier1.aggregate(rs, m.threshold);
+    const agg = Tier1.aggregate(rs, m.threshold, m.cfg.t_low ?? null);
     const best = rs.reduce((b, r, i) => (r.face && (b < 0 || r.B > rs[b].B) ? i : b), -1);
     return { ...agg, bestFrame: best, ms: rs.map(r => r.ms) };
   }

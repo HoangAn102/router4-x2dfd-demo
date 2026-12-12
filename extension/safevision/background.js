@@ -4,6 +4,7 @@
 // TRÊN MÁY; chỉ khi người dùng bấm "Vì sao?" mới mở cửa sổ kết quả (gửi lên máy chủ).
 import { DEFAULT_SITES, CDN, TIER1, pagePatterns, enabledSites, RateLimiter } from './sites.js';
 import { DEFAULT_API } from './defaults.js';
+import { analyzeImage } from './api.js';
 
 const MENU_ID = 'safevision-check-image';
 const CS_ID = 'sv-tier1';
@@ -58,6 +59,19 @@ async function apiBase() {
   return b;
 }
 
+const serverLimiter = new RateLimiter(10);
+async function serverCheck(srcUrl) {
+  const { sendUncertain } = await chrome.storage.sync.get({ sendUncertain: false });
+  if (!sendUncertain) return { skipped: 'off' };          // mặc định tắt: không gửi gì
+  if (!serverLimiter.allow()) return { skipped: 'rate' };
+  if (!/^(https?:|data:image\/)/.test(srcUrl || '')) return { error: 'src' };
+  const r = await fetch(srcUrl, { credentials: 'omit' });
+  if (!r.ok) return { error: 'fetch' };
+  const resp = await analyzeImage(await r.blob(), { apiBase: await apiBase() });
+  const f = resp?.final || {};
+  return { verdict3: f.verdict_3 || f.verdict || null };
+}
+
 let creating = null;
 async function ensureOffscreen() {
   if (await chrome.offscreen.hasDocument()) return;
@@ -83,6 +97,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === 'sv-warmup') {           // popup/khi bật trang: tải mô hình trước
     (async () => { await ensureOffscreen(); reply(await chrome.runtime.sendMessage({ target: 'offscreen', type: 'warmup', apiBase: await apiBase() })); })()
       .catch(e => reply({ error: String(e?.message || e) }));
+    return true;
+  }
+  if (msg?.type === 'sv-server-check') {      // C3ii: ảnh "không chắc" trên máy ⇒ máy chủ, CHỈ khi người dùng đã bật
+    serverCheck(msg.srcUrl).then(reply, e => reply({ error: String(e?.message || e) }));
     return true;
   }
   if (msg?.type === 'sv-why') {

@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { label3Of, Tier1 } from '../tier1/tier1.js';
+
+test('ba nhãn trên máy: ≥ t_high giả, < t_low thật, giữa = không chắc; thiếu t_low ⇒ hai nhãn như 0.2.0', () => {
+  assert.equal(label3Of(0.9, 0.3, 0.68), 'fake');
+  assert.equal(label3Of(0.68, 0.3, 0.68), 'fake');
+  assert.equal(label3Of(0.5, 0.3, 0.68), 'uncertain');
+  assert.equal(label3Of(0.3, 0.3, 0.68), 'uncertain');
+  assert.equal(label3Of(0.29, 0.3, 0.68), 'real');
+  assert.equal(label3Of(0.5, null, 0.68), 'real');
+  const agg = Tier1.aggregate([{ face: true, B: 0.5 }, { face: true, B: 0.6 }, { face: false }], 0.68, 0.3);
+  assert.equal(agg.label3, 'uncertain'); assert.equal(agg.alert, false); assert.equal(agg.n, 2);
+});

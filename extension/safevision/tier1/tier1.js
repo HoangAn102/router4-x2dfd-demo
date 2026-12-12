@@ -82,6 +82,12 @@ const now = () => performance.now();
 const canvas = (w, h) => (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h)
   : Object.assign(document.createElement('canvas'), { width: w, height: h }));
 
+export function label3Of(B, tLow, tHigh) {
+  if (B >= tHigh) return 'fake';
+  if (tLow !== null && tLow !== undefined && B < tLow) return 'real';
+  return tLow === null || tLow === undefined ? 'real' : 'uncertain';  // không có t_low ⇒ hai nhãn như 0.2.0
+}
+
 export class Tier1 {
   constructor(ort, base, cfg) { this.ort = ort; this.base = base; this.cfg = cfg; }
 
@@ -146,14 +152,17 @@ export class Tier1 {
     const raw = await this.blending(cv);
     const B = calibrate(raw, this.cfg.calibrator);
     const t3 = now();
-    return { face: true, raw, B, alert: B >= this.threshold, det: f, ms: { detect: t1 - t0, crop: t2 - t1, blending: t3 - t2, total: t3 - t0 } };
+    return { face: true, raw, B, alert: B >= this.threshold, label3: this.label3(B), det: f, ms: { detect: t1 - t0, crop: t2 - t1, blending: t3 - t2, total: t3 - t0 } };
   }
 
   // Video: lấy mẫu k khung (đã có mặt), gộp = trung bình B (như mức video của việc 0); cảnh báo khi trung bình ≥ t.
-  static aggregate(results, threshold) {
+  static aggregate(results, threshold, tLow = null) {
     const fs = results.filter(r => r.face);
     if (!fs.length) return { face: false, alert: false, n: 0 };
     const B = fs.reduce((s, r) => s + r.B, 0) / fs.length;
-    return { face: true, B, alert: B >= threshold, n: fs.length };
+    return { face: true, B, alert: B >= threshold, label3: label3Of(B, tLow, threshold), n: fs.length };
   }
+
+  // 0.3.0 (C3ii): ba nhãn trên máy; ngưỡng chọn trên DEV-máy (config t_low, t_high = threshold).
+  label3(B) { return label3Of(B, this.cfg.t_low ?? null, this.threshold); }
 }
