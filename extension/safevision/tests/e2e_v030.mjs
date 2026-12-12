@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-const require = createRequire(new URL('../../onnx_bench/package.json', import.meta.url));
+const require = createRequire(process.env.PLAYWRIGHT_DIR ? process.env.PLAYWRIGHT_DIR + '/package.json' : new URL('../../onnx_bench/package.json', import.meta.url));
 const { chromium } = require('playwright-core');
 
 const [EXT, SITE, MODELS, OUT] = process.argv.slice(2);
