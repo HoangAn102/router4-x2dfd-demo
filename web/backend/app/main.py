@@ -48,8 +48,9 @@ app = FastAPI(
 # CORS Middleware (supports local development)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=[o.strip() for o in settings.CORS_ALLOW_ORIGINS.split(",") if o.strip()],
+    allow_origin_regex=settings.CORS_ALLOW_ORIGIN_REGEX or None,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
     expose_headers=["Server-Timing"],

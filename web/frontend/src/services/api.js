@@ -6,6 +6,10 @@
 
 import { postFormWithTiming, summarizeTiming } from '../uploadTiming.js';
 import { prepareUpload } from '../prepareUpload.js';
+import { apiBase, markDirectFailed, RENDER_BASE } from '../apiBase.js';
+
+// V7 A2 fix 3: resolve the direct GPU base while the page loads, so the first analysis does not wait for it.
+if (typeof window !== 'undefined') apiBase();
 
 const API_BASE = '/gpu-api/api/v1';
 
@@ -156,10 +160,20 @@ export async function analyzeImage(file, { now = () => globalThis.performance.no
     upload
   );
 
-  const tSend = now();
+  let base = await apiBase();
+  let tSend = now();
   let res;
   try {
-    res = await postFormWithTiming(`${API_BASE}/analyze/image`, body, { now });
+    try {
+      res = await postFormWithTiming(`${base}/analyze/image`, body, { now });
+    } catch (err) {
+      if (base === RENDER_BASE) throw err;
+      // direct tunnel failed (network / CORS): use Render for this and every later request
+      markDirectFailed();
+      base = RENDER_BASE;
+      tSend = now();
+      res = await postFormWithTiming(`${base}/analyze/image`, body, { now });
+    }
   } catch (err) {
     throw new ApiError(
       'Không thể kết nối đến máy chủ giám định AI.',
@@ -187,6 +201,7 @@ export async function analyzeImage(file, { now = () => globalThis.performance.no
 
   const clientTiming = summarizeTiming(tClick, tSend, res);
   clientTiming.prepare = prepareInfo;
+  clientTiming.route = base === RENDER_BASE ? 'render' : 'direct';
   if (data && typeof data === 'object') data.client_timing = clientTiming;
   if (typeof window !== 'undefined') {
     (window.__svTimings = window.__svTimings || []).push(clientTiming);

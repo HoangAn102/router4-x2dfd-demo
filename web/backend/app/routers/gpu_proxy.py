@@ -40,6 +40,21 @@ async def _close_upstream(
         await client.aclose()
 
 
+@router.get("/origin")
+async def gpu_origin():
+    """V7 A2 fix 3: the browser may call the GPU tunnel directly (skips the Render hop).
+
+    Returns the tunnel origin Render forwards to; the frontend probes {origin}/api/v1/health
+    (≤ 3 s) and falls back to /gpu-api on any failure. Registered before the catch-all proxy route.
+    """
+    origin = settings.GPU_API_ORIGIN.strip().rstrip("/")
+    ok = settings.GPU_DIRECT_ENABLED and origin.startswith("https://")
+    return JSONResponse(
+        content={"origin": origin if ok else None},
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @router.api_route(
     "/{path:path}",
     methods=[

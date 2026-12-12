@@ -121,6 +121,11 @@ class Settings(BaseSettings):
 
     # Public GPU endpoint used ONLY by the Render same-origin proxy.
     GPU_API_ORIGIN: str = 'https://gains-how-cheque-enquiry.trycloudflare.com'
+    # V7 A2 fix 3: let the frontend call GPU_API_ORIGIN directly (GET /gpu-api/origin); off ⇒ always via Render.
+    GPU_DIRECT_ENABLED: bool = True
+    # CORS on the GPU server: only the Render site, local dev and the browser extension (V7 A2 fix 3).
+    CORS_ALLOW_ORIGINS: str = "https://safevision-vhsu.onrender.com,http://localhost:5173,http://127.0.0.1:5173"
+    CORS_ALLOW_ORIGIN_REGEX: str = r"^chrome-extension://[a-p]{32}$"
 
     # First load of large expert/MLLM checkpoints can be slow.
     EXPERT_INFERENCE_TIMEOUT_SEC: int = 600
