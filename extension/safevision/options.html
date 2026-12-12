@@ -2,8 +2,13 @@
 <html lang="vi"><head><meta charset="utf-8"><title>SafeVision — cài đặt</title><link rel="stylesheet" href="style.css"></head>
 <body><main>
   <header><strong>SafeVision</strong></header>
-  <p>Chuột phải vào một ảnh trên trang web → <em>SafeVision: kiểm tra ảnh này</em>.</p>
+  <p>Chuột phải vào một ảnh trên trang web → <em>SafeVision: kiểm tra ảnh này</em> (gửi ảnh lên máy chủ).</p>
   <label>Địa chỉ máy chủ<br><input id="apiBase" type="url" size="44"></label>
   <label class="row"><input id="mock" type="checkbox"> Chế độ thử (không gửi ảnh, kết quả giả)</label>
   <button id="save">Lưu</button> <span id="saved" class="muted" role="status"></span>
+  <h3>Tự kiểm tra trên máy (chỉ ở các trang bật dưới đây)</h3>
+  <p class="muted">Chỉ ảnh/video có mặt người. Chỉ hiện viền đỏ khi điểm ≥ ngưỡng chặt. Không gửi ảnh nếu bạn không bấm <em>Vì sao?</em>.</p>
+  <ul id="sites"></ul>
+  <div class="row"><input id="newSite" placeholder="vd: instagram.com" size="28"> <button id="add">Thêm trang</button></div>
+  <span id="siteMsg" class="muted" role="status"></span>
 </main><script type="module" src="options.js"></script></body></html>

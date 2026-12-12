@@ -1,13 +1,80 @@
-// SafeVision — service worker: menu chuột phải trên ảnh → mở cửa sổ kết quả.
-const MENU_ID = 'safevision-check-image';
+// SafeVision — service worker.
+// Kiểu 1: menu chuột phải trên ảnh → cửa sổ kết quả (gửi ảnh lên máy chủ khi người dùng chọn).
+// Kiểu 3: trên các trang người dùng bật, content script gửi ảnh/khung video có mặt cho trang ẩn (offscreen) chấm tầng 1
+// TRÊN MÁY; chỉ khi người dùng bấm "Vì sao?" mới mở cửa sổ kết quả (gửi lên máy chủ).
+import { DEFAULT_SITES, CDN, TIER1, pagePatterns, enabledSites, RateLimiter } from './sites.js';
 
-chrome.runtime.onInstalled.addListener(() => {
+const MENU_ID = 'safevision-check-image';
+const CS_ID = 'sv-tier1';
+const limiter = new RateLimiter(TIER1.maxPerMinute);
+
+async function openResult(srcUrl, pageUrl) {
+  const id = crypto.randomUUID();
+  await chrome.storage.session.set({ [id]: { srcUrl, pageUrl: pageUrl || '' } });
+  await chrome.windows.create({ url: chrome.runtime.getURL(`result.html?id=${id}`), type: 'popup', width: 420, height: 640 });
+}
+
+async function getSites() {
+  const { sites } = await chrome.storage.sync.get({ sites: null });
+  return sites || Object.fromEntries(DEFAULT_SITES.map(s => [s, true]));
+}
+
+// Đăng ký content script đúng cho các trang đang bật VÀ đã được cấp quyền.
+export async function syncContentScripts() {
+  const sites = await getSites();
+  const matches = [];
+  for (const s of enabledSites(sites)) {
+    const pats = pagePatterns(s);
+    if (await chrome.permissions.contains({ origins: pats })) matches.push(...pats);
+  }
+  const reg = await chrome.scripting.getRegisteredContentScripts({ ids: [CS_ID] });
+  if (reg.length) await chrome.scripting.unregisterContentScripts({ ids: [CS_ID] });
+  if (matches.length) {
+    await chrome.scripting.registerContentScripts([{ id: CS_ID, matches, js: ['content.js'], css: ['content.css'],
+      runAt: 'document_idle', allFrames: false, persistAcrossSessions: true }]);
+  }
+  return matches;
+}
+
+chrome.runtime.onInstalled.addListener(async () => {
   chrome.contextMenus.create({ id: MENU_ID, title: 'SafeVision: kiểm tra ảnh này', contexts: ['image'] });
+  const { sites } = await chrome.storage.sync.get({ sites: null });
+  if (!sites) await chrome.storage.sync.set({ sites: Object.fromEntries(DEFAULT_SITES.map(s => [s, true])) });
+  await syncContentScripts();
 });
+chrome.runtime.onStartup.addListener(syncContentScripts);
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.sites) syncContentScripts(); });
+chrome.permissions.onAdded.addListener(syncContentScripts);
+chrome.permissions.onRemoved.addListener(syncContentScripts);
 
 chrome.contextMenus.onClicked.addListener(async (info) => {
   if (info.menuItemId !== MENU_ID || !info.srcUrl) return;
-  const id = crypto.randomUUID();
-  await chrome.storage.session.set({ [id]: { srcUrl: info.srcUrl, pageUrl: info.pageUrl || '' } });
-  await chrome.windows.create({ url: chrome.runtime.getURL(`result.html?id=${id}`), type: 'popup', width: 420, height: 640 });
+  await openResult(info.srcUrl, info.pageUrl);
 });
+
+let creating = null;
+async function ensureOffscreen() {
+  if (await chrome.offscreen.hasDocument()) return;
+  creating ||= chrome.offscreen.createDocument({ url: 'offscreen.html', reasons: ['WORKERS'],
+    justification: 'Chạy mô hình phát hiện mặt và mô hình tầng 1 (onnxruntime-web, WebAssembly) ngay trên máy.' })
+    .finally(() => { creating = null; });
+  await creating;
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type === 'sv-analyze') {
+    (async () => {
+      if (!limiter.allow()) return reply({ skipped: 'rate' });
+      await ensureOffscreen();
+      reply(await chrome.runtime.sendMessage({ target: 'offscreen', type: 'analyze', item: msg.item }));
+    })().catch(e => reply({ error: String(e?.message || e) }));
+    return true;
+  }
+  if (msg?.type === 'sv-why') {
+    openResult(msg.srcUrl, msg.pageUrl || sender.tab?.url).then(() => reply({ ok: true }));
+    return true;
+  }
+  return false;
+});
+
+export { CDN };
