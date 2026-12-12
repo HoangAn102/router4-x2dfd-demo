@@ -1,0 +1,12 @@
+.safevision-badge {
+  position: fixed; z-index: 2147483647; display: flex; gap: 6px; align-items: center;
+  max-width: 320px; padding: 4px 6px 4px 8px; border-radius: 6px;
+  background: #d1242f; color: #fff; font: 600 12px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+}
+.safevision-badge button {
+  all: unset; cursor: pointer; padding: 2px 6px; border-radius: 4px;
+  background: #fff; color: #d1242f; font: 600 12px/1.3 system-ui, sans-serif; white-space: nowrap;
+}
+.safevision-badge button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.safevision-badge .safevision-close { background: transparent; color: #fff; font-size: 14px; padding: 0 4px; }

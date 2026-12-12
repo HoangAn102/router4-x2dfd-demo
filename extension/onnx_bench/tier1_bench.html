@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>SafeVision tier-1 (Kiểu 3) bench</title></head><body>
+<script type="module">
+import * as ort from '/ort/ort.wasm.min.mjs';
+import { Tier1 } from '/tier1/tier1.js';
+ort.env.wasm.wasmPaths = '/ort/';
+const params = new URLSearchParams(location.search);
+ort.env.wasm.numThreads = parseInt(params.get('threads') || '1', 10);
+window.runBench = async (ids) => {
+  const t1 = await Tier1.create(ort, '/tier1');
+  const out = { loadMs: t1.loadMs, threads: ort.env.wasm.numThreads, rows: [] };
+  for (const i of ids) {
+    const bmp = await createImageBitmap(await (await fetch(`/img/${i}`)).blob());
+    const r = await t1.analyze(bmp, bmp.width, bmp.height);
+    out.rows.push({ i, w: bmp.width, h: bmp.height, face: r.face, B: r.B ?? null, raw: r.raw ?? null, alert: r.alert,
+                    kps: r.det ? r.det.kps.flat() : null, ms: r.ms });
+    bmp.close();
+  }
+  return out;
+};
+</script></body></html>

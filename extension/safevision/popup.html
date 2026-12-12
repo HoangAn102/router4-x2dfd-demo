@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>SafeVision</title><link rel="stylesheet" href="style.css"></head>
+<body class="popup"><main>
+  <header><strong>SafeVision</strong></header>
+  <section id="here" hidden>
+    <label class="row"><input id="toggle" type="checkbox"> Tự kiểm tra ảnh/video có mặt người trên <b id="site"></b></label>
+    <p id="perm" class="muted" hidden></p>
+  </section>
+  <p id="nosite" class="muted" hidden>Trang này không hỗ trợ tự kiểm tra.</p>
+  <p class="muted">Kiểm tra chạy <b>trên máy bạn</b>. Chỉ hiện viền đỏ khi điểm vượt ngưỡng chặt (báo nhầm ảnh thật ≈ 5% trên tập phát triển trong miền; ngoài miền có thể cao hơn);
+    không hiện gì với ảnh lưng chừng. Ảnh chỉ được gửi lên máy chủ khi bạn bấm <em>Vì sao?</em>.</p>
+  <h3>Các trang đang bật</h3>
+  <ul id="list"></ul>
+  <p><a href="options.html" target="_blank">Cài đặt</a> · <a href="https://safevision-vhsu.onrender.com/privacy/" target="_blank">Quyền riêng tư</a></p>
+</main><script type="module" src="popup.js"></script></body></html>

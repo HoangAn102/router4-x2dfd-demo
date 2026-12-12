@@ -1,6 +1,7 @@
 import { DEFAULT_API } from './api.js';
+import { DEFAULT_SITES, CDN, normalizeSite, pagePatterns } from './sites.js';
 const $ = id => document.getElementById(id);
-const s = await chrome.storage.sync.get({ apiBase: DEFAULT_API, mock: false });
+const s = await chrome.storage.sync.get({ apiBase: DEFAULT_API, mock: false, sites: null });
 $('apiBase').value = s.apiBase;
 $('mock').checked = s.mock;
 $('save').onclick = async () => {
@@ -12,3 +13,32 @@ $('save').onclick = async () => {
   await chrome.storage.sync.set({ apiBase, mock: $('mock').checked });
   $('saved').textContent = 'Đã lưu.';
 };
+
+const sites = s.sites || Object.fromEntries(DEFAULT_SITES.map(x => [x, true]));
+async function save() { await chrome.storage.sync.set({ sites }); render(); }
+function render() {
+  $('sites').replaceChildren(...Object.keys(sites).sort().map(site => {
+    const li = document.createElement('li');
+    const cb = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !!sites[site] });
+    cb.onchange = async () => {
+      if (cb.checked && !(await chrome.permissions.request({ origins: [...pagePatterns(site), ...(CDN[site] || [])] }))) {
+        cb.checked = false; $('siteMsg').textContent = `Chưa được cấp quyền cho ${site}.`; return;
+      }
+      sites[site] = cb.checked; await save();
+    };
+    const del = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Xoá' });
+    del.onclick = async () => { delete sites[site]; await save(); };
+    const lab = document.createElement('label');
+    lab.className = 'row';
+    lab.append(cb, document.createTextNode(' ' + site));
+    li.append(lab, del);
+    return li;
+  }));
+}
+$('add').onclick = async () => {
+  const site = normalizeSite($('newSite').value);
+  if (!site) { $('siteMsg').textContent = 'Tên miền không hợp lệ.'; return; }
+  if (!(await chrome.permissions.request({ origins: pagePatterns(site) }))) { $('siteMsg').textContent = 'Chưa được cấp quyền.'; return; }
+  sites[site] = true; $('newSite').value = ''; $('siteMsg').textContent = `Đã bật ${site}.`; await save();
+};
+render();
