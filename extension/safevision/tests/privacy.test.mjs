@@ -14,6 +14,7 @@ test('chỉ result.js ("Vì sao?") và background (ảnh không chắc, khi đã
   const fn = bg.slice(bg.indexOf('async function serverCheck'), bg.indexOf('let creating'));
   assert.ok(/sendUncertain: false/.test(fn) && /if \(!sendUncertain\) return \{ skipped: 'off' \}/.test(fn));
   assert.ok(fn.indexOf("if (!sendUncertain)") < fn.indexOf('analyzeImage('));
+  assert.ok(fn.indexOf("if (mock) return { skipped: 'mock' }") > 0 && fn.indexOf("if (mock)") < fn.indexOf('analyzeImage('));  // chế độ thử không gửi
 });
 
 test('trang ẩn chỉ fetch đúng URL ảnh của trang, không kèm cookie', () => {

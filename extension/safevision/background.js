@@ -61,8 +61,9 @@ async function apiBase() {
 
 const serverLimiter = new RateLimiter(10);
 async function serverCheck(srcUrl) {
-  const { sendUncertain } = await chrome.storage.sync.get({ sendUncertain: false });
+  const { sendUncertain, mock } = await chrome.storage.sync.get({ sendUncertain: false, mock: false });
   if (!sendUncertain) return { skipped: 'off' };          // mặc định tắt: không gửi gì
+  if (mock) return { skipped: 'mock' };                    // chế độ thử: không gửi ảnh
   if (!serverLimiter.allow()) return { skipped: 'rate' };
   if (!/^(https?:|data:image\/)/.test(srcUrl || '')) return { error: 'src' };
   const r = await fetch(srcUrl, { credentials: 'omit' });
