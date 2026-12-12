@@ -3,6 +3,7 @@
 // Kiểu 3: trên các trang người dùng bật, content script gửi ảnh/khung video có mặt cho trang ẩn (offscreen) chấm tầng 1
 // TRÊN MÁY; chỉ khi người dùng bấm "Vì sao?" mới mở cửa sổ kết quả (gửi lên máy chủ).
 import { DEFAULT_SITES, CDN, TIER1, pagePatterns, enabledSites, RateLimiter } from './sites.js';
+import { DEFAULT_API } from './defaults.js';
 
 const MENU_ID = 'safevision-check-image';
 const CS_ID = 'sv-tier1';
@@ -52,6 +53,11 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
   await openResult(info.srcUrl, info.pageUrl);
 });
 
+async function apiBase() {
+  const { apiBase: b } = await chrome.storage.sync.get({ apiBase: DEFAULT_API });
+  return b;
+}
+
 let creating = null;
 async function ensureOffscreen() {
   if (await chrome.offscreen.hasDocument()) return;
@@ -66,8 +72,17 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     (async () => {
       if (!limiter.allow()) return reply({ skipped: 'rate' });
       await ensureOffscreen();
-      reply(await chrome.runtime.sendMessage({ target: 'offscreen', type: 'analyze', item: msg.item }));
+      reply(await chrome.runtime.sendMessage({ target: 'offscreen', type: 'analyze', item: msg.item, apiBase: await apiBase() }));
     })().catch(e => reply({ error: String(e?.message || e) }));
+    return true;
+  }
+  if (msg?.type === 'sv-model-progress') {   // từ trang ẩn: lưu cho popup
+    chrome.storage.local.set({ modelStatus: { ...msg, type: undefined, at: Date.now() } });
+    return false;
+  }
+  if (msg?.type === 'sv-warmup') {           // popup/khi bật trang: tải mô hình trước
+    (async () => { await ensureOffscreen(); reply(await chrome.runtime.sendMessage({ target: 'offscreen', type: 'warmup', apiBase: await apiBase() })); })()
+      .catch(e => reply({ error: String(e?.message || e) }));
     return true;
   }
   if (msg?.type === 'sv-why') {

@@ -102,6 +102,8 @@ class Settings(BaseSettings):
     # V3: t_dev 0.4610168 (dev FPR 0.117 -> 0.124, recall 0.871 -> 0.880); the PREREG rule would keep 0.5, the
     # project owner chose t_dev on 01/11 (REPORT "Sai lệch so với đăng ký trước"). Lineage (b): 0.74908721.
     DECISION_THRESHOLD: float = 0.4610168
+    # V7 C1: directory with the extension model files + manifest.json (served at /api/v1/models/<file>).
+    ADDON_MODEL_DIR: str = "/home/aiotlab/hoangan/eval_runs/v7/addon_models"
 
     # Python Execution Wrappers (Verified from runtime_clean_v2)
     X2PYTHON_BIN: str = "/home/aiotlab/hoangan/outputs/ROUTER4_FINAL_CLEAN_RETRAIN_20260919/06_crossdata_benchmark/PAPER_FINAL_2CROSS_CDF_DFDCP/runtime_clean_v2/x2python"

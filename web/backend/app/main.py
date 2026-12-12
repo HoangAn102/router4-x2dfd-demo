@@ -12,7 +12,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from .config import settings
-from .routers import analyze_image, analyze_video, health, gpu_proxy
+from .routers import addon_models, analyze_image, analyze_video, health, gpu_proxy
 from .schemas.common import ErrorDetail, ErrorResponse
 from .services.file_manager import cleanup_stale_temp_dirs, ensure_upload_dir
 from .services.job_manager import job_manager
@@ -80,6 +80,7 @@ app.include_router(gpu_proxy.router)
 app.include_router(health.router)
 app.include_router(analyze_image.router)
 app.include_router(analyze_video.router)
+app.include_router(addon_models.router)
 
 # Mount Frontend SPA if dist directory exists
 from pathlib import Path

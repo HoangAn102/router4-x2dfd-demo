@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const read = f => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 
 test('chỉ result.js import api.js (gọi máy chủ)', () => {
-  for (const f of ['background.js', 'content.js', 'offscreen.js', 'popup.js', 'sites.js', 'tier1/tier1.js'])
+  for (const f of ['background.js', 'content.js', 'offscreen.js', 'popup.js', 'sites.js', 'tier1/tier1.js', 'tier1/modelStore.js', 'defaults.js'])
     assert.ok(!/from '\.\/api\.js'|from '\.\.\/api\.js'/.test(read(f)), f);
   assert.ok(/from '\.\/api\.js'/.test(read('result.js')));
 });
@@ -14,6 +14,15 @@ test('trang ẩn chỉ fetch đúng URL ảnh của trang, không kèm cookie', 
   const s = read('offscreen.js');
   const calls = [...s.matchAll(/fetch\(([^)]*)\)/g)].map(m => m[1]);
   assert.deepEqual(calls, ["url, { credentials: 'omit' }"]);
+});
+
+test('0.3.0: tải mô hình chỉ gọi /api/v1/models/<tệp> (GET, không cookie, không gửi dữ liệu người dùng)', () => {
+  const off = read('offscreen.js');
+  assert.ok(/`\$\{apiBase\}\/api\/v1\/models\/\$\{encodeURIComponent\(spec\.file\)\}`/.test(off));
+  const ms = read('tier1/modelStore.js');
+  const calls = [...ms.matchAll(/fetchImpl\(([^)]*)\)/g)].map(m => m[1]);
+  assert.deepEqual(calls, ["url, { credentials: 'omit', cache: 'no-store' }"]);
+  assert.ok(!/method:|body:/.test(ms));
 });
 
 test('content script không gọi fetch/XHR', () => {

@@ -85,13 +85,15 @@ const canvas = (w, h) => (typeof OffscreenCanvas !== 'undefined' ? new Offscreen
 export class Tier1 {
   constructor(ort, base, cfg) { this.ort = ort; this.base = base; this.cfg = cfg; }
 
+  // opts.loadModel(spec) → Uint8Array: models listed in cfg.models are downloaded (0.3.0), others read from the package.
   static async create(ort, base, opts = {}) {
-    const cfg = await (await fetch(`${base}/config.json`)).json();
+    const cfg = opts.config || await (await fetch(`${base}/config.json`)).json();
     const t = new Tier1(ort, base, cfg);
-    const so = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
+    const so = { executionProviders: opts.executionProviders || ['wasm'], graphOptimizationLevel: 'all' };
+    const src = async (key) => (cfg.models?.[key] && opts.loadModel ? opts.loadModel(cfg.models[key]) : `${base}/${cfg[key]}`);
     const t0 = now();
-    t.det = await ort.InferenceSession.create(`${base}/${cfg.yunet}`, so);
-    t.blend = await ort.InferenceSession.create(`${base}/${cfg.blending}`, so);
+    t.det = await ort.InferenceSession.create(await src('yunet'), so);
+    t.blend = await ort.InferenceSession.create(await src('blending'), so);
     t.loadMs = now() - t0;
     t.threshold = opts.threshold ?? cfg.threshold_B;
     return t;
