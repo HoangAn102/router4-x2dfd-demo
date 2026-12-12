@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { label3Of, Tier1 } from '../tier1/tier1.js';
 
-test('ba nhãn trên máy: ≥ t_high giả, < t_low thật, giữa = không chắc; thiếu t_low ⇒ hai nhãn như 0.2.0', () => {
+test('ba nhãn trên máy: ≥ t_high giả, < t_low thật, giữa = không chắc; thiếu t_low ⇒ hai nhãn như bản cũ', () => {
   assert.equal(label3Of(0.9, 0.3, 0.68), 'fake');
   assert.equal(label3Of(0.68, 0.3, 0.68), 'fake');
   assert.equal(label3Of(0.5, 0.3, 0.68), 'uncertain');
