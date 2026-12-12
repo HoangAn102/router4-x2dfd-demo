@@ -46,3 +46,16 @@ Tạo bằng `tools/v7/speed_set.py`, seed 20261001, vào `~/hoangan/eval_runs/v
   - Render `proxy_upstream` (sau khi Render deploy backend mới).
 - Mục tiêu A3: median từ bấm tới kết luận ≤ 1,5 s qua Render với ảnh 12 MP.
   - Với FE thu nhỏ, "từ bấm" = thời gian thu nhỏ trong trình duyệt (đo trong Chromium) + thời gian gửi bản đã thu nhỏ.
+
+## Bổ sung 12/12 21:55 UTC (trước khi chấm các mục dưới)
+- **Sửa 1:** gate ở 1600 trượt (x4 36/40, exif 9/10) ⇒ thử 2048 như prompt quy định: `eval_runs/v7/a2_fe2048/` (Chromium thật), `eval_runs/v7/a2_followup/run.sh`.
+  - Nếu 2048 cũng trượt ⇒ không bật thu nhỏ ở FE ("hướng hỏng 2 lần").
+- **Sửa 2b (thêm):** PNG chuẩn hoá ghi ở zlib mức 1 thay vì 6.
+  - PNG không mất dữ liệu ở mọi mức ⇒ pixel giống hệt (test `web/tests/test_png_compress_level.py`).
+  - A1 cho thấy "decode" 4,6 s/ảnh 12 MP, trong đó ghi PNG mức 6 chiếm 4,1 s; mức 1 còn 1,0 s.
+  - Vẫn qua cùng gate.
+- **Sửa 3:** hop Render tốn 1,2–2,9 s (A1) ⇒ làm bypass.
+  - `GET /gpu-api/origin` + thăm dò `/health` ≤ 3 s; lỗi ⇒ dùng Render.
+  - CORS máy GPU chỉ cho Render, localhost:5173, chrome-extension.
+  - Không ảnh hưởng điểm (cùng máy chủ, cùng byte upload).
+  - Đo click→verdict thật sau khi Render deploy.
