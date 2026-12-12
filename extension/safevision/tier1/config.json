@@ -1,5 +1,5 @@
 {
- "version": "0.2.0-tier1",
+ "version": "0.3.0-tier1",
  "yunet": "yunet.onnx",
  "blending": "blending.onnx",
  "threshold_B": 0.6847088394747477,
@@ -355,5 +355,14 @@
    "file": "/home/aiotlab/hoangan/eval_runs/v6/onnx_tier1/blending.onnx",
    "sha256": "1bb1006ed0e0da0b6ab32fad1702afa6aa7aebf2ce905d60aea34eb713e5d7b4"
   }
- }
+ },
+ "models": {
+  "blending": {
+   "file": "blending.onnx",
+   "sha256": "1bb1006ed0e0da0b6ab32fad1702afa6aa7aebf2ce905d60aea34eb713e5d7b4",
+   "size": 354314515
+  }
+ },
+ "t_low": 0.4964896957314029,
+ "t_low_source": "PREREG_V7_ADDON §3: max t with FNR ≤ 5% on DEV-máy (eval_runs/v7/c3_two_tier/blending_fp32/result.json); t_high = threshold_B"
 }
