@@ -167,6 +167,11 @@ class LiveModelWorker(BaseModelWorker):
                 "expert_inference": round(t_exp, 2),
                 "x2dfd_inference": round(t_mllm, 2),
                 "total": round(total_ms, 2),
+                **(
+                    {"calibration": round(self.expert_client.last_calibration_ms, 3)}
+                    if getattr(self.expert_client, "last_calibration_ms", None) is not None
+                    else {}
+                ),
             },
             provenance={
                 "mode": "live_server",

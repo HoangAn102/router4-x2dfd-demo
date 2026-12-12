@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     FACE_CROP_ENABLED: bool = True
     FACE_CROP_SCALE: float = 1.3
     FACE_CROP_SIZE: int = 256
+    # V7 A2: run the dlib face detector on a copy with longest side <= this (0 = off, full resolution).
+    FACE_DETECT_MAX_SIDE: int = 1024  # V7 A2 fix 2: passed the gate 12/12 (0 = detect on the full image)
+    # V7 A2: zlib level of the normalized PNG. Lossless at every level (same pixels); 6 (PIL default) took ~4.1 s
+    # for a 12 MP upload, 1 takes ~1.0 s.
+    NORMALIZED_PNG_COMPRESS_LEVEL: int = 1
     FACE_MIN_SIZE: int = 60
     # Fallback when strict Haar finds no face (OpenCV YuNet, MIT, opencv_zoo 2023mar).
     # 2026-10-26: found the face on 2/3 phone selfies Haar missed, 0/39 hits on face-free images.
@@ -116,6 +121,11 @@ class Settings(BaseSettings):
 
     # Public GPU endpoint used ONLY by the Render same-origin proxy.
     GPU_API_ORIGIN: str = 'https://gains-how-cheque-enquiry.trycloudflare.com'
+    # V7 A2 fix 3: let the frontend call GPU_API_ORIGIN directly (GET /gpu-api/origin); off ⇒ always via Render.
+    GPU_DIRECT_ENABLED: bool = True
+    # CORS on the GPU server: only the Render site, local dev and the browser extension (V7 A2 fix 3).
+    CORS_ALLOW_ORIGINS: str = "https://safevision-vhsu.onrender.com,http://localhost:5173,http://127.0.0.1:5173"
+    CORS_ALLOW_ORIGIN_REGEX: str = r"^chrome-extension://[a-p]{32}$"
 
     # First load of large expert/MLLM checkpoints can be slow.
     EXPERT_INFERENCE_TIMEOUT_SEC: int = 600

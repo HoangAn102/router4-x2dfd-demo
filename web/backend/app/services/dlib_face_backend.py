@@ -115,10 +115,41 @@ def backend():
     return "dlib"
 
 
+class DownscaledDetector:
+    """V7 A2: dlib frontal detector run on a copy whose longest side is <= max_side.
+
+    Rectangles are mapped back to the original resolution, so DeepfakeBench still
+    computes landmarks and the aligned crop from the full-resolution image.
+    Images already within max_side (including the 256x256 re-detection on the
+    aligned crop) go straight to the original detector.
+    """
+
+    def __init__(self, detector, max_side):
+        self.detector = detector
+        self.max_side = int(max_side)
+
+    def __call__(self, img, upsample=0):
+        h, w = img.shape[:2]
+        if self.max_side <= 0 or max(h, w) <= self.max_side:
+            return self.detector(img, upsample)
+        import cv2
+        import dlib
+
+        k = self.max_side / max(h, w)
+        small = cv2.resize(img, (max(1, round(w * k)), max(1, round(h * k))), interpolation=cv2.INTER_AREA)
+        out = dlib.rectangles()
+        for r in self.detector(small, upsample):
+            out.append(dlib.rectangle(int(round(r.left() / k)), int(round(r.top() / k)),
+                                      int(round(r.right() / k)), int(round(r.bottom() / k))))
+        return out
+
+
 def aligned_bgr(frame_bgr):
     if settings.FACE_CROP_SIZE != 256 or settings.FACE_CROP_SCALE != 1.3:
         raise FaceCropBackendUnavailable("dlib training contract requires scale=1.3, size=256")
     fn, detector, predictor = runtime()
+    if settings.FACE_DETECT_MAX_SIDE > 0:
+        detector = DownscaledDetector(detector, settings.FACE_DETECT_MAX_SIDE)
     # DeepfakeBench receives BGR and performs its own RGB conversion internally.
     with _lock:
         result = fn(detector, predictor, frame_bgr)
