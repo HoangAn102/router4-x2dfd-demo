@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, AlertOctagon, AlertTriangle, Brain, Cpu, Compass, Clock, CheckCircle2, Loader2 } from 'lucide-react';
+import { threeLabelView } from '../threeLabel.js';
 import { pollExplanation } from '../explanationPoll';
 
 // V5 option C: when the backend runs with EXPLANATION_ASYNC=true the verdict arrives first
@@ -30,7 +31,9 @@ export default function ImageResultCard({ result }) {
   const asyncExplanation = useAsyncExplanation(result);
   if (!result || !result.final) return null;
 
-  const isFake = result.final.verdict === 'FAKE';
+  // V7 B2: three-label display when the backend sends verdict_3 (score and binary verdict unchanged).
+  const v3 = threeLabelView(result.final);
+  const isFake = v3 ? v3.kind !== 'real' : result.final.verdict === 'FAKE';
   const fakeProb = (result.final.fake_probability * 100).toFixed(1);
   const realProb = (result.final.real_probability * 100).toFixed(1);
   const displayProb = isFake ? fakeProb : realProb;
@@ -59,19 +62,22 @@ export default function ImageResultCard({ result }) {
   return (
     <div className="result-container">
       {/* 1. Verdict Banner */}
-      <div className={`verdict-banner ${isFake ? 'fake' : 'real'}`}>
+      <div className={`verdict-banner ${v3 ? v3.kind : (isFake ? 'fake' : 'real')}`}>
         <div className="verdict-badge-box">
           <div className="verdict-icon">
-            {isFake ? <AlertOctagon size={36} /> : <ShieldCheck size={36} />}
+            {v3?.kind === 'uncertain'
+              ? <AlertTriangle size={36} />
+              : (isFake ? <AlertOctagon size={36} /> : <ShieldCheck size={36} />)}
           </div>
           <div>
             <div className="verdict-text-label">Phán Quyết Pháp Y AI</div>
-            <div className="verdict-title">{result.final.verdict}</div>
+            <div className="verdict-title">{v3 ? v3.title : result.final.verdict}</div>
+            {v3?.note && <div className={`verdict-note ${v3.kind}`}>{v3.note}</div>}
           </div>
         </div>
 
         <div className="score-metric-box">
-          <div className={`score-metric-val ${isFake ? 'text-fake' : 'text-real'}`}>
+          <div className={`score-metric-val ${v3?.kind === 'uncertain' ? 'text-uncertain' : (isFake ? 'text-fake' : 'text-real')}`}>
             {displayProb}%
           </div>
           <div className="score-metric-desc">{displayProbLabel}</div>
@@ -131,7 +137,12 @@ export default function ImageResultCard({ result }) {
             <span>Phân Tích Lý Luận Từ Mô Hình Đa Phương Thức (LLaVA Reasoning)</span>
           </div>
           <p className="explanation-body">{explanation}</p>
-          {explanationConsistent === false && (
+          {v3?.kind === 'uncertain' && (
+            <p className="explanation-note">
+              Điểm nằm trong vùng không chắc chắn; lời giải thích của mô hình có thể nghiêng về một phía. Kết luận vẫn là KHÔNG CHẮC.
+            </p>
+          )}
+          {explanationConsistent === false && v3?.kind !== 'uncertain' && (
             <p className="explanation-note">Lời giải thích không nhất quán với kết luận.</p>
           )}
           {result.provenance?.llava_uses_image === 'false' && (
@@ -182,7 +193,7 @@ export default function ImageResultCard({ result }) {
             {fakeProb}% <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>/ 100%</span>
           </div>
           <div className="metric-card-sub">
-            Xác thực: <strong>{realProb}% Thật</strong> • Ngưỡng: <strong>{threshold}%</strong>
+            Xác thực: <strong>{realProb}% Thật</strong> • Ngưỡng: <strong>{v3 ? v3.thresholdText : `${threshold}%`}</strong>
           </div>
         </div>
       </div>

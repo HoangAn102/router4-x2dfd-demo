@@ -18,7 +18,9 @@ const srv = http.createServer((q, r) => {
       router: { selected_expert: 'blending', selected_alias: 'Blending', router_confidence: 0.7, margin: 0.4 },
       expert: { name: 'blending', raw_score: 0.9, calibrated_score: 0.85, score_direction: 'fake_probability' },
       final: { verdict: 'FAKE', fake_probability: 0.83, real_probability: 0.17, continuous_score: 0.83, decision_threshold: 0.4610168,
-        on_template: true, explanation: null, explanation_consistent: null },
+        on_template: true, explanation: null, explanation_consistent: null,
+        // V7 B2: VERDICT3=REAL|UNCERTAIN|FAKE adds the three-label display fields
+        ...(process.env.VERDICT3 ? { verdict_3: process.env.VERDICT3, three_label_thresholds: { t_low: 0.11757214, t_high: 0.8976953 } } : {}) },
       reliability: { level: 'normal', reasons: [] }, timing_ms: { routing: 0.1, expert_inference: 150, x2dfd_inference: 300, total: 460 },
       provenance: { mode: 'live_server', llava_uses_image: 'true', explanation_status: 'pending' } }));
     return;

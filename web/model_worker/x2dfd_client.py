@@ -12,6 +12,15 @@ from web.backend.app.schemas.image import FinalResult
 from web.backend.app.utils.logger import logger
 
 
+
+def three_label_fields(score):
+    """V7 B2: display-only three-label verdict for a P0 score (empty when the flag is off)."""
+    if not settings.THREE_LABEL_ENABLED:
+        return {}
+    lo, hi = settings.THREE_LABEL_T_LOW, settings.THREE_LABEL_T_HIGH
+    v3 = "FAKE" if score >= hi else ("REAL" if score < lo else "UNCERTAIN")
+    return {"verdict_3": v3, "three_label_thresholds": {"t_low": lo, "t_high": hi}}
+
 class FinalScoreUnavailableError(Exception):
     pass
 
@@ -470,4 +479,5 @@ class X2DFDClient:
 
             explanation=explanation,
             explanation_consistent=explanation_consistent,
+            **three_label_fields(fake),
         )
