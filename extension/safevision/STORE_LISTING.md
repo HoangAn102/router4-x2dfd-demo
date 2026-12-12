@@ -35,10 +35,14 @@ Không dùng mã từ xa: mọi JS nằm trong gói; không `eval`.
   - không dùng cho mục đích không liên quan;
   - không dùng để xét tín dụng.
 
-## Chính sách quyền riêng tư (đặt ở một URL công khai, ví dụ một trang trên web SafeVision)
-> SafeVision chỉ xử lý ảnh khi bạn chủ động chọn "Kiểm tra ảnh này". Ảnh được gửi qua HTTPS tới máy chủ SafeVision để phát hiện khuôn mặt và phân tích. Bản tạm của ảnh bị xóa khi xử lý xong. Lời giải thích được giữ trong bộ nhớ máy chủ tối đa 10 phút để trả cho bạn, rồi bị xóa. Chúng tôi không bán, chia sẻ hay dùng ảnh để huấn luyện mô hình. Cài đặt của extension (địa chỉ máy chủ, chế độ thử) được lưu trong trình duyệt của bạn. Liên hệ: [email liên hệ của nhóm].
-
-> Cần chủ dự án xác nhận trước khi nộp: (1) log máy chủ hiện ghi tên tệp tải lên (`/tmp/safevision_final.log`). Nếu muốn câu chữ trên đúng tuyệt đối, cần bỏ ghi tên tệp hoặc nêu rõ trong chính sách. (2) Điền email liên hệ.
+## Chính sách quyền riêng tư
+- URL công khai: **https://safevision-vhsu.onrender.com/privacy/** (trang tĩnh `web/frontend/public/privacy/index.html`, có từ 12/12/2026 sau khi Render deploy).
+- Câu chữ đã đối chiếu với code:
+  - tệp tạm xóa trong `finally` (`file_manager.py`); thư mục sót xóa khi khởi động lại;
+  - lời giải thích có TTL 600 s (`explanation_store.py`);
+  - kết quả chỉ nằm trong bộ nhớ;
+  - log có ghi tên tệp (đã nêu rõ trong chính sách).
+- Email liên hệ: **để trống** theo quyết định của chủ dự án (12/12). Cần điền trước khi nộp Store.
 
 ## Tài nguyên hình ảnh cần nộp
 - Icon 128×128: `icons/icon128.png` (có sẵn).

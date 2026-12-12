@@ -182,3 +182,12 @@
     border-right-color: var(--border);
   }
 }
+
+.app-footer {
+  margin: 32px 0 16px;
+  text-align: center;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+.app-footer a { color: inherit; }
+
