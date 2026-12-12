@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     FACE_CROP_SCALE: float = 1.3
     FACE_CROP_SIZE: int = 256
     # V7 A2: run the dlib face detector on a copy with longest side <= this (0 = off, full resolution).
-    FACE_DETECT_MAX_SIDE: int = 0
+    FACE_DETECT_MAX_SIDE: int = 1024  # V7 A2 fix 2: passed the gate 12/12 (0 = detect on the full image)
     # V7 A2: zlib level of the normalized PNG. Lossless at every level (same pixels); 6 (PIL default) took ~4.1 s
     # for a 12 MP upload, 1 takes ~1.0 s.
     NORMALIZED_PNG_COMPRESS_LEVEL: int = 1

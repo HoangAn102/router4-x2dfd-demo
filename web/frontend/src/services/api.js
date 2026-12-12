@@ -5,7 +5,6 @@
  */
 
 import { postFormWithTiming, summarizeTiming } from '../uploadTiming.js';
-import { prepareUpload } from '../prepareUpload.js';
 import { apiBase, markDirectFailed, RENDER_BASE } from '../apiBase.js';
 
 // V7 A2 fix 3: resolve the direct GPU base while the page loads, so the first analysis does not wait for it.
@@ -151,8 +150,10 @@ export async function checkReadiness() {
 
 export async function analyzeImage(file, { now = () => globalThis.performance.now() } = {}) {
   const tClick = now();
-  // V7 A2: shrink large photos (longest side > 1600 → 1600, JPEG 0.92, EXIF applied) before upload.
-  const { file: upload, info: prepareInfo } = await prepareUpload(file);
+  // V7 A2 fix 1 (FE downscale to 1600, then 2048) failed the label gate twice (docs/GATE_V7_SPEED.md):
+  // the original file is uploaded unchanged; prepareUpload.js is kept only for the record.
+  const upload = file;
+  const prepareInfo = { resized: false, reason: 'disabled' };
   const body = new FormData();
 
   body.append(
