@@ -1,6 +1,6 @@
 // V7 A2 gate: run the real FE prepareUpload() in headless Chromium on the gate images, save what the browser would upload.
 // node tools/v7/fe_prepare_run.mjs SRC_GATE_DIR OUT_DIR [MAX_SIDE]
-//   SRC_GATE_DIR has orig/ x4/ exif/; OUT_DIR gets the same layout + prepare_timing.csv
+//   every subdirectory of SRC_DIR (e.g. orig/ x4/ exif/, or 1mp/ 12mp/) is processed; OUT_DIR gets the same layout + prepare_timing.csv
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +27,7 @@ const browser = await chromium.launch({ executablePath: exe, headless: true, env
 const page = await browser.newPage();
 await page.goto(base + '/');
 const rows = ['variant,name,resized,from_w,from_h,to_w,to_h,bytes_in,bytes_out,prepare_ms'];
-for (const variant of ['orig', 'x4', 'exif']) {
+for (const variant of fs.readdirSync(SRC).filter((d) => fs.statSync(path.join(SRC, d)).isDirectory()).sort()) {
   const dir = path.join(SRC, variant);
   if (!fs.existsSync(dir)) continue;
   fs.mkdirSync(path.join(OUT, variant), { recursive: true });
