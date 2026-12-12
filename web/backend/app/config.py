@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     FACE_CROP_ENABLED: bool = True
     FACE_CROP_SCALE: float = 1.3
     FACE_CROP_SIZE: int = 256
+    # V7 A2: run the dlib face detector on a copy with longest side <= this (0 = off, full resolution).
+    FACE_DETECT_MAX_SIDE: int = 1024  # V7 A2 fix 2: passed the gate 12/12 (0 = detect on the full image)
+    # V7 A2: zlib level of the normalized PNG. Lossless at every level (same pixels); 6 (PIL default) took ~4.1 s
+    # for a 12 MP upload, 1 takes ~1.0 s.
+    NORMALIZED_PNG_COMPRESS_LEVEL: int = 1
     FACE_MIN_SIZE: int = 60
     # Fallback when strict Haar finds no face (OpenCV YuNet, MIT, opencv_zoo 2023mar).
     # 2026-10-26: found the face on 2/3 phone selfies Haar missed, 0/39 hits on face-free images.
@@ -104,6 +109,12 @@ class Settings(BaseSettings):
     DECISION_THRESHOLD: float = 0.4610168
     # V7 C1: directory with the extension model files + manifest.json (served at /api/v1/models/<file>).
     ADDON_MODEL_DIR: str = "/home/aiotlab/hoangan/eval_runs/v7/addon_models"
+    # V7 B2: three-label display (P0 score unchanged). Thresholds chosen on DEV only
+    # (eval_runs/v6/fpr_op/result.json, frame, P0): t_low = largest t with FNR_DEV <= 5 %, t_high = FPR_DEV 5 %.
+    # score >= t_high -> FAKE; score < t_low -> REAL; otherwise UNCERTAIN. `verdict` stays binary (DECISION_THRESHOLD).
+    THREE_LABEL_ENABLED: bool = True  # B2 rule passed on 8/8 DF40 sets (eval_runs/v7/b2_three_label/decision.json)
+    THREE_LABEL_T_LOW: float = 0.11757214
+    THREE_LABEL_T_HIGH: float = 0.8976953000000001
 
     # Python Execution Wrappers (Verified from runtime_clean_v2)
     X2PYTHON_BIN: str = "/home/aiotlab/hoangan/outputs/ROUTER4_FINAL_CLEAN_RETRAIN_20260919/06_crossdata_benchmark/PAPER_FINAL_2CROSS_CDF_DFDCP/runtime_clean_v2/x2python"
@@ -118,6 +129,11 @@ class Settings(BaseSettings):
 
     # Public GPU endpoint used ONLY by the Render same-origin proxy.
     GPU_API_ORIGIN: str = 'https://gains-how-cheque-enquiry.trycloudflare.com'
+    # V7 A2 fix 3: let the frontend call GPU_API_ORIGIN directly (GET /gpu-api/origin); off ⇒ always via Render.
+    GPU_DIRECT_ENABLED: bool = True
+    # CORS on the GPU server: only the Render site, local dev and the browser extension (V7 A2 fix 3).
+    CORS_ALLOW_ORIGINS: str = "https://safevision-vhsu.onrender.com,http://localhost:5173,http://127.0.0.1:5173"
+    CORS_ALLOW_ORIGIN_REGEX: str = r"^chrome-extension://[a-p]{32}$"
 
     # First load of large expert/MLLM checkpoints can be slow.
     EXPERT_INFERENCE_TIMEOUT_SEC: int = 600

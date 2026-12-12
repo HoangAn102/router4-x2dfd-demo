@@ -165,6 +165,8 @@ export default function App() {
       </main>
 
       <footer className="app-footer">
+        <span>SafeVision · {'Router4 × X²-DFD'}</span>
+        {' · '}
         <a href="/privacy/">Chính sách quyền riêng tư</a>
       </footer>
 

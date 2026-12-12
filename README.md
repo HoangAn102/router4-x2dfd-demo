@@ -1,10 +1,10 @@
-# Router4 X2DFD Demo
+# Router4 × X²-DFD Demo (SafeVision)
 
-Snapshot of source code, expert modules, and runtime context for the Router4-X2DFD deepfake detection demo.
+Snapshot of source code, expert modules, and runtime context for the Router4 × X²-DFD deepfake detection demo.
 
 ## Overview
 
-This repository contains the snapshot of all components required to run and evaluate the Router4-X2DFD multi-expert framework:
+This repository contains the snapshot of all components required to run and evaluate the Router4 × X²-DFD multi-expert framework:
 
 - **X2DFD**: Multimodal explainable deepfake detection pipeline using LLaVA-v1.5 and specialized forensic LoRA adapters.
 - **Frequency Expert (DFFreq)**: Frequency-domain artifact analysis for face manipulation detection.

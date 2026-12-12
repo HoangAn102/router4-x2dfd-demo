@@ -363,6 +363,7 @@ class MediaValidator:
             img.save(
                 tmp_path,
                 format="PNG",
+                compress_level=settings.NORMALIZED_PNG_COMPRESS_LEVEL,
             )
 
             # Atomic replacement inside the same request workspace.

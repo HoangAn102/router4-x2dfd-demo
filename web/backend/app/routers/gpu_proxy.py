@@ -1,3 +1,5 @@
+import time
+
 import httpx
 
 from fastapi import APIRouter, Request
@@ -36,6 +38,21 @@ async def _close_upstream(
         await response.aclose()
     finally:
         await client.aclose()
+
+
+@router.get("/origin")
+async def gpu_origin():
+    """V7 A2 fix 3: the browser may call the GPU tunnel directly (skips the Render hop).
+
+    Returns the tunnel origin Render forwards to; the frontend probes {origin}/api/v1/health
+    (≤ 3 s) and falls back to /gpu-api on any failure. Registered before the catch-all proxy route.
+    """
+    origin = settings.GPU_API_ORIGIN.strip().rstrip("/")
+    ok = settings.GPU_DIRECT_ENABLED and origin.startswith("https://")
+    return JSONResponse(
+        content={"origin": origin if ok else None},
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @router.api_route(
@@ -136,6 +153,8 @@ async def proxy_gpu_api(
         )
     )
 
+    t_up = time.perf_counter()
+
     try:
 
         upstream = await client.send(
@@ -171,6 +190,7 @@ async def proxy_gpu_api(
     for key in (
         "cache-control",
         "x-request-id",
+        "server-timing",
     ):
         if key in upstream.headers:
             response_headers[key] = (
@@ -181,6 +201,14 @@ async def proxy_gpu_api(
         upstream.headers.get(
             "content-type"
         )
+    )
+
+    # V7 A1: time from forwarding the request to upstream response headers,
+    # i.e. Render -> tunnel -> GPU server -> back (includes body relay + server work).
+    up_ms = (time.perf_counter() - t_up) * 1000
+    prev = response_headers.get("server-timing")
+    response_headers["server-timing"] = (
+        (prev + ", " if prev else "") + f"proxy_upstream;dur={up_ms:.1f}"
     )
 
     # SAFEVISION_PROXY_DECOMPRESSION_V1

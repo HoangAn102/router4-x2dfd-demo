@@ -3,7 +3,7 @@
   "name": "SafeVision — kiểm tra ảnh khuôn mặt giả mạo",
   "short_name": "SafeVision",
   "version": "0.2.0",
-  "description": "Kiểm tra ảnh khuôn mặt giả mạo: chuột phải để kiểm tra, hoặc tự kiểm tra trên máy ở các trang bạn bật (chỉ cảnh báo khi điểm cao).",
+  "description": "SafeVision (Router4 × X²-DFD): kiểm tra ảnh khuôn mặt giả mạo — chuột phải, hoặc tự kiểm tra trên máy ở các trang bạn bật.",
   "default_locale": "vi",
   "icons": {
     "16": "icons/icon16.png",

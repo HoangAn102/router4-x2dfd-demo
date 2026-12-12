@@ -69,3 +69,8 @@ Viết và commit 12/12/2026, **trước khi** lượng tử hoá, chưng cất 
 ## 4. Đầu ra
 - `eval_runs/v7/c2_int8/`, `c2_face/`, `c3_teacher_p0/`, `c3_student/`, `c3_two_tier/`.
 - Mỗi thư mục có csv, json, tables.md, SHA256.txt, command.txt.
+
+## Sửa đổi trước khi chạy (12/12, trước khi có nhãn mềm hay train)
+- §2: dùng `torchvision.models.efficientnet_b0` khởi tạo `IMAGENET1K_V1` (đã có trong cache máy, cùng loại Router V3 đang dùng) thay cho timm (trọng số timm không có sẵn, phải tải từ mạng). Mọi điều khác giữ nguyên.
+- §1a: "cách 1" không chạy được (onnxruntime 1.20 không có kernel CPU cho `ConvInteger` QInt8 ở lớp patch-embed). Lần thử thứ 2, cũng là lần cuối: QInt8 per-channel, chỉ lượng tử MatMul/Gemm, Conv giữ fp32 (`--matmul-only`). Gate giữ nguyên.
+

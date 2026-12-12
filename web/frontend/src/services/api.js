@@ -4,6 +4,12 @@
  * Browser -> SAME ORIGIN Render -> GPU proxy -> PTNK GPU.
  */
 
+import { postFormWithTiming, summarizeTiming } from '../uploadTiming.js';
+import { apiBase, markDirectFailed, RENDER_BASE } from '../apiBase.js';
+
+// V7 A2 fix 3: resolve the direct GPU base while the page loads, so the first analysis does not wait for it.
+if (typeof window !== 'undefined') apiBase();
+
 const API_BASE = '/gpu-api/api/v1';
 
 
@@ -142,25 +148,45 @@ export async function checkReadiness() {
 }
 
 
-export async function analyzeImage(file) {
+export async function analyzeImage(file, { now = () => globalThis.performance.now() } = {}) {
+  const tClick = now();
+  // V7 A2 fix 1 (FE downscale to 1600, then 2048) failed the label gate twice (docs/GATE_V7_SPEED.md):
+  // the original file is uploaded unchanged; prepareUpload.js is kept only for the record.
+  const upload = file;
+  const prepareInfo = { resized: false, reason: 'disabled' };
   const body = new FormData();
 
   body.append(
     'file',
-    file
+    upload
   );
 
-  const res = await safeFetch(
-    `${API_BASE}/analyze/image`,
-    {
-      method: 'POST',
-      body,
+  let base = await apiBase();
+  let tSend = now();
+  let res;
+  try {
+    try {
+      res = await postFormWithTiming(`${base}/analyze/image`, body, { now });
+    } catch (err) {
+      if (base === RENDER_BASE) throw err;
+      // direct tunnel failed (network / CORS): use Render for this and every later request
+      markDirectFailed();
+      base = RENDER_BASE;
+      tSend = now();
+      res = await postFormWithTiming(`${base}/analyze/image`, body, { now });
     }
-  );
+  } catch (err) {
+    throw new ApiError(
+      'Không thể kết nối đến máy chủ giám định AI.',
+      {
+        code: 'NETWORK_ERROR',
+        stage: 'request_pipeline',
+        details: err?.message || 'Browser network error',
+      }
+    );
+  }
 
-  const data = await res
-    .json()
-    .catch(() => null);
+  const data = res.data;
 
   if (!res.ok) {
 
@@ -173,6 +199,15 @@ export async function analyzeImage(file) {
       detail
     );
   }
+
+  const clientTiming = summarizeTiming(tClick, tSend, res);
+  clientTiming.prepare = prepareInfo;
+  clientTiming.route = base === RENDER_BASE ? 'render' : 'direct';
+  if (data && typeof data === 'object') data.client_timing = clientTiming;
+  if (typeof window !== 'undefined') {
+    (window.__svTimings = window.__svTimings || []).push(clientTiming);
+  }
+  console.info('[timing]', clientTiming);
 
   return data;
 }
