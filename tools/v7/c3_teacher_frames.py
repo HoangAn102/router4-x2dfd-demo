@@ -2,7 +2,8 @@
 
 Router V3 (RouterClient.route_image) → only the routed expert (ExpertClient.compute_expert_scores_batch,
 persistent workers, batch 64) → calibrator V3. Images are already crops (as in SFT), so no face crop.
-Writes OUT/frames_train.csv in tools/v3/r6_batched.py format (split=test so that --splits test selects all):
+--input CSV (image_path,label,dataset,video) scores any list instead (PREREG_V7_SERVER D2 degraded crops).
+Writes OUT/frames_train.csv (or --name) in tools/v3/r6_batched.py format (split=test so that --splits test selects all):
   split,dataset,video,label,image_path,V3_expert,V3_cal
 Resumable: router.csv, then experts.csv.
 
@@ -46,9 +47,14 @@ def sft_table():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--input", type=Path, help="CSV with image_path,label,dataset,video (default: the 30k V3 SFT images)")
+    ap.add_argument("--name", default="frames_train.csv")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    df = sft_table()
+    if a.input:
+        df = pd.read_csv(a.input)[["image_path", "label", "dataset", "video"]].assign(split="test")
+    else:
+        df = sft_table()
     rf = a.out / "router.csv"
     if not rf.exists():
         rc, rows, t0 = RouterClient(), [], time.time()
@@ -79,7 +85,7 @@ def main():
                 for p, e in zip(df.image_path, df.V3_expert)]
         pd.DataFrame(rows).to_csv(ef, index=False)
     df = df.merge(pd.read_csv(ef), on="image_path")
-    df[["split", "dataset", "video", "label", "image_path", "V3_expert", "V3_cal"]].to_csv(a.out / "frames_train.csv", index=False)
+    df[["split", "dataset", "video", "label", "image_path", "V3_expert", "V3_cal"]].to_csv(a.out / a.name, index=False)
     rep = dict(n=int(len(df)), by_label=df.label.value_counts().to_dict(), router=df.V3_expert.value_counts().to_dict(),
                by_dataset=df.dataset.value_counts().to_dict())
     (a.out / "frames_report.json").write_text(json.dumps(rep, indent=1))
