@@ -102,6 +102,12 @@ class Settings(BaseSettings):
     # V3: t_dev 0.4610168 (dev FPR 0.117 -> 0.124, recall 0.871 -> 0.880); the PREREG rule would keep 0.5, the
     # project owner chose t_dev on 01/11 (REPORT "Sai lệch so với đăng ký trước"). Lineage (b): 0.74908721.
     DECISION_THRESHOLD: float = 0.4610168
+    # V7 B2: three-label display (P0 score unchanged). Thresholds chosen on DEV only
+    # (eval_runs/v6/fpr_op/result.json, frame, P0): t_low = largest t with FNR_DEV <= 5 %, t_high = FPR_DEV 5 %.
+    # score >= t_high -> FAKE; score < t_low -> REAL; otherwise UNCERTAIN. `verdict` stays binary (DECISION_THRESHOLD).
+    THREE_LABEL_ENABLED: bool = False
+    THREE_LABEL_T_LOW: float = 0.11757214
+    THREE_LABEL_T_HIGH: float = 0.8976953000000001
 
     # Python Execution Wrappers (Verified from runtime_clean_v2)
     X2PYTHON_BIN: str = "/home/aiotlab/hoangan/outputs/ROUTER4_FINAL_CLEAN_RETRAIN_20260919/06_crossdata_benchmark/PAPER_FINAL_2CROSS_CDF_DFDCP/runtime_clean_v2/x2python"

@@ -9,7 +9,7 @@
   SafeVision giúp bạn kiểm tra nhanh một ảnh khuôn mặt trên web có dấu hiệu bị làm giả bằng AI (deepfake, ghép mặt, ảnh tạo bằng AI) hay không.
   • Chuột phải vào ảnh → "SafeVision: kiểm tra ảnh này".
   • Kết luận hiện ngay; bấm "Vì sao?" để xem lời giải thích do mô hình tạo.
-  • Hệ thống dùng một bộ chọn chuyên gia (Router) và mô hình ngôn ngữ thị giác X²-DFD (nghiên cứu học thuật).
+  • Hệ thống Router4 × X²-DFD: một bộ chọn chuyên gia (Router4) và mô hình ngôn ngữ thị giác X²-DFD (nghiên cứu học thuật).
   Lưu ý: kết quả là ước lượng của mô hình, có thể sai, không phải bằng chứng. Hãy đối chiếu thêm nguồn khác trước khi chia sẻ hoặc kết luận.
 - **Danh mục:** Productivity (hoặc Tools).
 - **Ngôn ngữ:** Tiếng Việt.

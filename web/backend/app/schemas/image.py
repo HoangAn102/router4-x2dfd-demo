@@ -30,6 +30,9 @@ class FinalResult(BaseModel):
     # False when the explanation's first sentence states the other label than `verdict` (verdict is kept);
     # None when there is no explanation or it states no single label.
     explanation_consistent: Optional[bool] = None
+    # V7 B2: three-label display verdict (None when THREE_LABEL_ENABLED is off). Same score; see config.
+    verdict_3: Optional[Literal["REAL", "UNCERTAIN", "FAKE"]] = None
+    three_label_thresholds: Optional[Dict[str, float]] = None
 
     @field_validator("fake_probability", "real_probability", "continuous_score", mode="before")
     @classmethod

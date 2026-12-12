@@ -13,7 +13,7 @@ export default function Header({ runMode, isReady }) {
             <ShieldCheck size={28} />
           </div>
           <div>
-            <h1 className="brand-title">Router4 + X²-DFD</h1>
+            <h1 className="brand-title">Router4 × X²-DFD</h1>
             <p className="brand-subtitle">Hệ thống Giám định Pháp y Deepfake Đa tầng</p>
           </div>
         </div>

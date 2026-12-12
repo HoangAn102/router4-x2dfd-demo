@@ -33,7 +33,7 @@ export default function ProcessingStatus({ isVideo, progress }) {
       stageIcon = <Loader2 size={24} className="radar-ring icon-real" />;
     }
   } else {
-    stageLabel = 'Đang giám định Router4 & X²-DFD LLaVA...';
+    stageLabel = 'Đang giám định Router4 × X²-DFD LLaVA...';
     stageIcon = <Scan size={24} className="icon-violet" />;
   }
 

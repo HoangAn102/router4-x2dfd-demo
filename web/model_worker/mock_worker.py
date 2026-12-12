@@ -1,5 +1,6 @@
 import hashlib
 import time
+from web.model_worker.x2dfd_client import three_label_fields
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from web.backend.app.schemas.common import ReadinessComponent
@@ -89,6 +90,7 @@ class MockModelWorker(BaseModelWorker):
                 continuous_score=fake_prob,
                 decision_threshold=0.5,
                 explanation=explanation,
+                **three_label_fields(fake_prob),
             ),
             reliability=assess_reliability(router_conf, calibrated_score),
             timing_ms={
