@@ -1,2 +1,3 @@
 2026-12-09T16:17:23 ~/hoangan/.venv-test/bin/python tools/v6/paper_figures.py --out paper/figures
 2026-12-10T03:47:55 ~/hoangan/.venv-test/bin/python tools/v6/paper_figures.py --out paper/figures (+fig_latency_async)
+2026-12-12T14:45:30 ~/hoangan/.venv-test/bin/python tools/v6/paper_figures_v6b.py --out paper/figures (fig_effects_router_data, fig_fpr_fnr_tradeoff)

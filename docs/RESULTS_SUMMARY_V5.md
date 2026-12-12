@@ -298,3 +298,41 @@ Hình (`paper/figures/`, `tools/v6/paper_figures.py`; mỗi hình kèm CSV số 
   - ⇒ Cách cắt không giải thích khoảng cách ngoài miền.
   - Phát hiện kèm theo: 16.000/30.000 ảnh SFT V3 không phải mặt đã cắt (TextureDomain 512 JPEG, GANGen 128).
 
+## 13. Báo nhầm ảnh thật ở các ngưỡng chọn trên DEV (THĂM DÒ, 12/12; `tools/v6/fpr_operating_points.py`, `eval_runs/v6/fpr_op/`)
+
+- DEV = FFPP_dev ∪ DFF_val (gộp). Ngưỡng: Youden; FPR_DEV 10 / 5 / 2%; 3 nhãn t_low (FNR_DEV 5%) / t_high (FPR_DEV 5%). Youden tính lại khớp ngưỡng đã dùng (Δ 0).
+- Bảng đầy đủ (6 hệ P0, V6L1, V6L2, a, M4, B; 5 tập chuẩn + 8 tập DF40; mức frame, video gộp, video DEV cân bằng; CI95) nằm ở `eval_runs/v6/fpr_op/tables.md`.
+
+**FPR / FNR (%) mức frame:**
+
+| Tập | P0 Youden (web) | P0 FPR_DEV 5% | P0 FPR_DEV 2% | V6L2 FPR_DEV 5% | a FPR_DEV 5% | M4 FPR_DEV 5% |
+|---|---|---|---|---|---|---|
+| CDF | 19,9 / 45,8 | 12,1 / 59,3 | 8,9 / 73,2 | 4,0 / 61,3 | 2,1 / 57,9 | 5,4 / 54,1 |
+| DFDC | 25,7 / 34,3 | 18,0 / 51,3 | 11,8 / 64,0 | 11,6 / 47,3 | 7,5 / 49,7 | 10,5 / 54,1 |
+| DFDCP_val | 23,9 / 25,6 | 15,5 / 40,4 | 10,7 / 55,7 | 8,9 / 38,5 | 5,7 / 44,0 | 10,5 / 44,7 |
+| FFPP_test | 16,9 / 10,4 | 7,5 / 25,9 | 4,0 / 43,7 | 4,9 / 26,9 | 5,5 / 36,9 | 8,6 / 38,1 |
+| DFF_test | 2,4 / 3,8 | 1,6 / 4,7 | 0,9 / 6,0 | 1,3 / 26,9 | 8,6 / 34,3 | 2,8 / 11,4 |
+| DF40 deepfacelab | 34,4 / 27,8 | 17,8 / 47,5 | 9,8 / 75,2 | 11,4 / 47,6 | 6,2 / 57,8 | 15,4 / 48,2 |
+| DF40 whichfaceisreal | 25,9 / 48,0 | 15,3 / 56,3 | 10,8 / 64,2 | 1,8 / 95,9 | 31,4 / 64,1 | 21,4 / 57,2 |
+
+**3 nhãn P0 (t_low 0,1176 / t_high 0,8977), thật→Giả / giả→Thật / Không chắc (%):**
+- CDF 12,1 / 25,8 / 29,7; DFDC 18,0 / 22,5 / 26,1; DFDCP_val 15,5 / 15,9 / 23,6; FFPP_test 7,5 / 4,5 / 21,7; DFF_test 1,6 / 1,9 / 3,2.
+
+**Nhận xét:**
+- Ngưỡng FPR_DEV 5% cho FPR ngoài miền cao hơn 5% ở mọi hệ (P0 12–18%, V6L2 4–12%, a 2–8%). Ngưỡng chọn trên DEV trong miền không giữ được FPR khi đổi miền.
+- Mức video với DEV gộp bị DFF chi phối (1.169 ảnh thật DFF so với 140 video thật FFPP) ⇒ cần DEV cân bằng.
+- Hình: `paper/figures/fig_fpr_fnr_tradeoff.*`.
+
+## 14. Tầng 1 trên máy cho extension Kiểu 3 (THĂM DÒ, chỉ DEV, 12/12; `tools/v6/tier1_device_ref.py`, `eval_runs/v6/tier1_dev/`)
+
+- Pipeline: YuNet → căn mặt DeepfakeBench bằng 5 điểm YuNet → blending fp32 → isotonic V3 = B. Cảnh báo khi B ≥ 0,68471 (FPR_DEV 5% của B).
+- Ảnh DEV nguyên khung: 1.400 frame FFPP_dev (mẫu A4b) + 400 ảnh DFF_val gốc.
+
+| Tập | thấy mặt | báo nhầm ảnh thật: máy / máy chủ | bắt ảnh giả: máy / máy chủ | cảnh báo trùng |
+|---|---|---|---|---|
+| FFPP_dev | 1.395/1.400 | 1,8 / 14,6 | 42,7 / 70,2 | 75,5% |
+| DFF_val | 378/400 | 1,0 / 1,0 | 1,5 / 3,0 | 99,2% |
+
+- JS (onnxruntime-web, Chromium 153) so với Python, 300 ảnh: thấy mặt trùng 300/300, |ΔB| p95 0,031, cảnh báo trùng 288/295.
+- Thời gian mỗi ảnh (CPU máy chủ): 1 luồng 2,14 s, 2,16 giây CPU; 4 luồng 0,80 s, 3,37 giây CPU. Tải mô hình 4,1 s. Gói extension 311 MB.
+
