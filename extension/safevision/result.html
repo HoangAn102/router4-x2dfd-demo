@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>SafeVision — kết quả</title>
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<main>
+  <header><strong>SafeVision</strong> <span id="mode" class="muted"></span></header>
+  <img id="thumb" alt="Ảnh đang kiểm tra">
+  <section id="status" role="status" aria-live="polite">Đang tải ảnh…</section>
+  <section id="perm" hidden>
+    <p>Cần quyền tải ảnh từ trang web này để gửi đi kiểm tra.</p>
+    <button id="grant">Cho phép và thử lại</button>
+  </section>
+  <section id="result" hidden>
+    <div id="verdict" class="verdict"></div>
+    <div class="row"><span id="scoreLabel" class="muted"></span> <strong id="score"></strong></div>
+    <ul id="notes"></ul>
+    <button id="why" aria-expanded="false">Vì sao?</button>
+    <section id="explain" hidden>
+      <p id="explainText"></p>
+      <ul id="explainNotes" class="muted"></ul>
+    </section>
+  </section>
+  <footer class="muted">Kết quả là ước lượng của mô hình, không phải bằng chứng. Ảnh được gửi tới máy chủ SafeVision để phân tích; bản tạm bị xóa khi xử lý xong.</footer>
+</main>
+<script type="module" src="result.js"></script>
+</body></html>

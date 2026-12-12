@@ -164,6 +164,10 @@ export default function App() {
         )}
       </main>
 
+      <footer className="app-footer">
+        <a href="/privacy/">Chính sách quyền riêng tư</a>
+      </footer>
+
       {/* 5. Fail-Closed Error Modal */}
       <ErrorModal
         error={error}
