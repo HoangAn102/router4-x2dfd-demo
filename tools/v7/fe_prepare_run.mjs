@@ -5,7 +5,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-const require = createRequire(new URL('../../extension/onnx_bench/package.json', import.meta.url));
+// playwright-core is installed in extension/onnx_bench/node_modules of the main checkout (not in worktrees).
+const require = createRequire(path.join(process.env.PLAYWRIGHT_DIR || path.join(process.env.HOME, 'hoangan/projects/router4-x2dfd-demo/extension/onnx_bench'), 'package.json'));
 const { chromium } = require('playwright-core');
 
 const [SRC, OUT, MAX = '1600'] = process.argv.slice(2);
