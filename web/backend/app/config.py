@@ -105,7 +105,7 @@ class Settings(BaseSettings):
     # V7 B2: three-label display (P0 score unchanged). Thresholds chosen on DEV only
     # (eval_runs/v6/fpr_op/result.json, frame, P0): t_low = largest t with FNR_DEV <= 5 %, t_high = FPR_DEV 5 %.
     # score >= t_high -> FAKE; score < t_low -> REAL; otherwise UNCERTAIN. `verdict` stays binary (DECISION_THRESHOLD).
-    THREE_LABEL_ENABLED: bool = False
+    THREE_LABEL_ENABLED: bool = True  # B2 rule passed on 8/8 DF40 sets (eval_runs/v7/b2_three_label/decision.json)
     THREE_LABEL_T_LOW: float = 0.11757214
     THREE_LABEL_T_HIGH: float = 0.8976953000000001
 

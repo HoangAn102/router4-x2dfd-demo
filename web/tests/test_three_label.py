@@ -5,8 +5,9 @@ from web.backend.app.config import settings
 from web.model_worker.x2dfd_client import three_label_fields
 
 
-def test_off_by_default():
-    assert settings.THREE_LABEL_ENABLED is False
+def test_on_by_default_and_off_switch(monkeypatch):
+    assert settings.THREE_LABEL_ENABLED is True
+    monkeypatch.setattr(settings, "THREE_LABEL_ENABLED", False)
     assert three_label_fields(0.5) == {}
 
 
