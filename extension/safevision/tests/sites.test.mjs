@@ -47,10 +47,16 @@ test('content.js dùng đúng hằng số TIER1', () => {
   assert.equal(get('VISIBLE_MS'), TIER1.visibleMs);
 });
 
-test('config.json tầng 1 khớp TIER1 và ngưỡng từ việc 0', () => {
+// 0.3.0: tầng 1 = học trò C3(i); ngưỡng từ eval_runs/v7/c3_two_tier/student/result.json (DEV-máy, PREREG_V7_ADDON §3).
+test('config.json tầng 1 khớp TIER1 và ngưỡng học trò (C3)', () => {
   const cfg = JSON.parse(fs.readFileSync(new URL('../tier1/config.json', import.meta.url)));
   assert.equal(cfg.min_side_px, TIER1.minSidePx);
   assert.equal(cfg.video.frames, TIER1.videoFrames);
   assert.equal(cfg.max_per_minute, TIER1.maxPerMinute);
-  assert.equal(cfg.threshold_B, 0.6847088394747477);
+  assert.equal(cfg.threshold_B, 0.7195072770118714);
+  assert.equal(cfg.t_low, 0.1187899336218833);
+  assert.equal(cfg.input_size, 224);
+  assert.equal(cfg.calibrator, null);
+  assert.equal(cfg.models.blending.file, 'student.onnx');
+  assert.ok(cfg.models.blending.size < 30 * 2 ** 20);
 });

@@ -10,3 +10,6 @@
 }
 .safevision-badge button:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .safevision-badge .safevision-close { background: transparent; color: #fff; font-size: 14px; padding: 0 4px; }
+.safevision-badge.safevision-uncertain { background: #fff4c2; color: #4d3800; border: 1px solid #b88600; }
+.safevision-badge.safevision-uncertain button { background: #4d3800; color: #fff4c2; }
+.safevision-badge.safevision-uncertain .safevision-close { background: transparent; color: #4d3800; }

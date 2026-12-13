@@ -1,7 +1,8 @@
 // SafeVision Kiểu 3 — content script, chỉ được đăng ký trên các trang người dùng bật.
 // Ảnh/video đang hiện (≥ 96 px, hiện ≥ 50% trong 0,5 s) → tầng 1 TRÊN MÁY (qua service worker → trang ẩn).
-// CHỈ khi điểm ≥ ngưỡng FPR_DEV 5% mới hiện viền đỏ + nhãn; vùng lưng chừng và ảnh "thật" không hiện gì.
-// Không gửi ảnh lên máy chủ trừ khi người dùng bấm "Vì sao?".
+// 0.3.0: ba nhãn trên máy (ngưỡng chọn trên DEV). Giả (≥ ngưỡng FPR_DEV 5%) ⇒ viền đỏ + nhãn; Thật ⇒ không hiện gì;
+// Không chắc ⇒ nhãn vàng "KHÔNG CHẮC", HOẶC nếu người dùng đã bật "gửi ảnh không chắc lên máy chủ" thì hỏi máy chủ.
+// Ngoài trường hợp đó, ảnh chỉ được gửi lên máy chủ khi người dùng bấm "Vì sao?".
 (() => {
   if (window.__safevisionTier1) return;
   window.__safevisionTier1 = true;
@@ -9,7 +10,7 @@
   const MIN_SIDE = 96, VIDEO_FRAMES = 4, VIDEO_INTERVAL_MS = 1000, VISIBLE_MS = 500;
   const done = new WeakMap();      // phần tử → khoá đã xử lý (src)
   const alerts = new Map();        // phần tử → { badge, outline, outlineOffset }
-  let enabled = false, io = null, mo = null, raf = 0;
+  let enabled = false, io = null, mo = null, raf = 0, sendUncertain = false;
 
   const host = location.hostname.toLowerCase();
   const matches = (site) => host === site || host.endsWith('.' + site);
@@ -47,7 +48,21 @@
       if (!local) return;
       r = await send({ type: 'sv-analyze', item: { kind: 'image', url: local } });
     }
-    if (enabled && r?.alert) mark(el, /^https?:/.test(src) ? src : local);
+    await decide(el, r, /^https?:/.test(src) ? src : local);
+  }
+
+  // Một chỗ duy nhất quyết định hiện gì (test tĩnh kiểm): Giả ⇒ đỏ; Không chắc ⇒ vàng hoặc hỏi máy chủ (chỉ khi đã bật).
+  async function decide(el, r, whySrc) {
+    if (!enabled || !r || r.error || r.skipped) return;
+    if (r.alert) return mark(el, whySrc, 'fake');
+    if (r.label3 !== 'uncertain') return;
+    if (sendUncertain) {
+      const s = await send({ type: 'sv-server-check', srcUrl: whySrc });
+      if (!enabled) return;
+      if (s?.verdict3 === 'FAKE') return mark(el, whySrc, 'fake-server');
+      if (s?.verdict3 === 'REAL') return;
+    }
+    return mark(el, whySrc, 'uncertain');
   }
 
   async function checkVideo(el) {
@@ -61,16 +76,21 @@
     }
     if (!frames.length) return;
     const r = await send({ type: 'sv-analyze', item: { kind: 'frames', frames } });
-    if (enabled && r?.alert) mark(el, frames[Math.max(0, r.bestFrame)]);
+    await decide(el, r, frames[Math.max(0, r.bestFrame)]);
   }
 
-  function mark(el, whySrc) {
+  const TEXT = {
+    fake: '⚠ SafeVision: có dấu hiệu bị làm giả',
+    'fake-server': '⚠ SafeVision (máy chủ): có dấu hiệu bị làm giả',
+    uncertain: 'SafeVision: KHÔNG CHẮC — hãy gọi điện xác minh trực tiếp với người thân',
+  };
+  function mark(el, whySrc, kind) {
     if (alerts.has(el)) return;
     const badge = document.createElement('div');
-    badge.className = 'safevision-badge';
-    badge.setAttribute('role', 'alert');
+    badge.className = 'safevision-badge' + (kind === 'uncertain' ? ' safevision-uncertain' : '');
+    badge.setAttribute('role', kind === 'uncertain' ? 'status' : 'alert');
     const t = document.createElement('span');
-    t.textContent = '⚠ SafeVision: có dấu hiệu bị làm giả';
+    t.textContent = TEXT[kind];
     const why = document.createElement('button');
     why.type = 'button'; why.textContent = 'Vì sao?';
     why.title = 'Gửi ảnh này lên máy chủ SafeVision để phân tích kỹ và giải thích';
@@ -81,9 +101,9 @@
     badge.append(t, why, x);
     document.body.appendChild(badge);
     alerts.set(el, { badge, outline: el.style.outline, outlineOffset: el.style.outlineOffset });
-    el.style.outline = '3px solid #d1242f';
+    el.style.outline = kind === 'uncertain' ? '3px dashed #b88600' : '3px solid #d1242f';
     el.style.outlineOffset = '-3px';
-    el.dataset.safevision = 'alert';
+    el.dataset.safevision = kind;
     place();
   }
 
@@ -153,11 +173,12 @@
   }
 
   async function refresh() {
-    const { sites } = await chrome.storage.sync.get({ sites: null });
+    const { sites, sendUncertain: su } = await chrome.storage.sync.get({ sites: null, sendUncertain: false });
+    sendUncertain = !!su;
     const on = !!sites && Object.entries(sites).some(([s, v]) => v && matches(s));
     on ? start() : stop();
   }
 
-  chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.sites) refresh(); });
+  chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && (ch.sites || ch.sendUncertain)) refresh(); });
   refresh();
 })();

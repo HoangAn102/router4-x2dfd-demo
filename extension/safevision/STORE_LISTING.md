@@ -1,4 +1,4 @@
-# Hồ sơ Chrome Web Store — SafeVision 0.2.0 (NHÁP, CHƯA NỘP)
+# Hồ sơ Chrome Web Store — SafeVision 0.3.0 (NHÁP, CHƯA NỘP)
 
 > Chủ dự án tự nộp qua https://chrome.google.com/webstore/devconsole. Cần tài khoản nhà phát triển (phí đăng ký một lần) và trang chính sách quyền riêng tư công khai.
 
@@ -36,11 +36,28 @@ Không dùng mã từ xa: mọi JS nằm trong gói; không `eval`.
 | host messenger.com, facebook.com, chat.zalo.me (+ CDN ảnh fbcdn.net, zadn.vn, zdn.vn) | Ba trang mặc định của chế độ tự kiểm tra; tải đúng ảnh đang hiện để chấm trên máy. |
 | CSP `wasm-unsafe-eval` | Chạy onnxruntime-web (WebAssembly) có trong gói; không tải mã từ xa. |
 
-> **Mục đích duy nhất cần viết lại** cho 0.2.0: "Kiểm tra ảnh khuôn mặt có dấu hiệu bị làm giả, theo yêu cầu (menu chuột phải) hoặc tự động trên máy ở các trang người dùng bật."
-> Gói ~311 MB vì có mô hình blending fp32. int8 không đạt tương đương (Δ điểm tới 0,165).
+> **Mục đích duy nhất cần viết lại** (từ 0.2.0): "Kiểm tra ảnh khuôn mặt có dấu hiệu bị làm giả, theo yêu cầu (menu chuột phải) hoặc tự động trên máy ở các trang người dùng bật."
+> 0.2.0: gói ~311 MB vì chứa mô hình blending fp32. Từ 0.3.0 mô hình không nằm trong gói (xem dưới).
+
+### Thay đổi ở 0.3.0 (không thêm quyền mới)
+- **Mô hình tải lần đầu, không nằm trong gói:**
+  - tệp ONNX (dữ liệu trọng số, không phải mã) tải từ `https://safevision-vhsu.onrender.com/gpu-api/api/v1/models/…` (host đã có trong `host_permissions`);
+  - kiểm SHA-256 theo `config.json` trong gói, lưu Cache Storage;
+  - popup hiện "Đang tải mô hình… x%".
+  - Mọi JS vẫn nằm trong gói.
+- **Ba nhãn trên máy:** GIẢ / KHÔNG CHẮC (nhãn vàng "Hãy gọi điện xác minh trực tiếp với người thân") / không đánh dấu.
+- **Tuỳ chọn "Gửi ảnh không chắc lên máy chủ"** (trang Tuỳ chọn, mặc định TẮT). Khi bật, ảnh mà máy đánh giá "không chắc" được gửi như một lần "Kiểm tra ảnh này"; có giới hạn tần suất.
+- **Mô hình trên máy = học trò EfficientNet-B0 (16 MB)**, chưng cất từ mô hình máy chủ, thay blending SwinV2-B (338 MB). Gate PREREG đạt:
+  - AUC DEV-máy 0,928 so với 0,801;
+  - 144 ms/ảnh (1 luồng wasm), so với ~2,1 s;
+  - nguồn `eval_runs/v7/c3_student/gate.json`.
+- Int8 vẫn không dùng: lần đo lại 12/12 AUC giảm 4,5 điểm, gate yêu cầu ≤ 0,5 (`eval_runs/v7/c2_int8`).
 
 ## Công khai dữ liệu (Privacy practices tab)
-- Dữ liệu thu thập: **nội dung trang web (ảnh do người dùng chọn)**, chỉ gửi khi người dùng chủ động yêu cầu kiểm tra.
+- Dữ liệu thu thập: **nội dung trang web (ảnh)**, chỉ gửi khi:
+  - người dùng chủ động yêu cầu kiểm tra (menu chuột phải); hoặc
+  - người dùng đã bật tuỳ chọn "Gửi ảnh không chắc lên máy chủ".
+  - Chế độ tự kiểm tra mặc định chạy hoàn toàn trên máy.
 - Không thu thập: danh tính, thông tin liên lạc, lịch sử duyệt web, vị trí, thông tin tài chính hay sức khỏe.
 - Cam kết (đánh dấu cả 3):
   - không bán hay chuyển dữ liệu cho bên thứ ba ngoài mục đích đã nêu;

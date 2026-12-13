@@ -41,7 +41,7 @@ BROWSER_LIBS=/tmp/sv_browser_libs/root/usr/lib/x86_64-linux-gnu node tests/ui_he
 - **Không gửi ảnh lên máy chủ nếu bạn không bấm "Vì sao?".** Bấm "Vì sao?" mới mở cửa sổ kết quả như Kiểu 1, khi đó ảnh được gửi lên máy chủ.
   - Trang ẩn chỉ tải đúng URL ảnh đang hiện (không kèm cookie). Kiểm tĩnh: `tests/privacy.test.mjs`.
 - **Giới hạn tần suất:** tối đa 20 ảnh/phút, chạy tuần tự, 1 luồng wasm. Kết quả theo URL được nhớ (500 mục).
-- **Mô hình KHÔNG có trong git** (blending fp32 338 MB). Đóng gói bằng `bash tools/v6/build_extension_type3.sh OUT_DIR`; cần `npm ci` trong `extension/onnx_bench` trước.
+- **Mô hình KHÔNG có trong git.** Từ 0.3.0: học trò `student.onnx` 16 MB, tải lần đầu (`tools/v7/build_extension_v030.sh`). Trước đó: blending fp32 338 MB. Đóng gói bằng `bash tools/v6/build_extension_type3.sh OUT_DIR`; cần `npm ci` trong `extension/onnx_bench` trước.
 
 ### Đo (12/12/2026, thăm dò, chỉ DEV) — chi tiết `eval_runs/v6/REPORT_20261212.md`
 - **Tầng 1 trên máy so với máy chủ** (1.800 ảnh DEV nguyên khung; tham chiếu Python `tools/v6/tier1_device_ref.py`):

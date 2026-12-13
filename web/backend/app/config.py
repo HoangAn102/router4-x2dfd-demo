@@ -107,6 +107,8 @@ class Settings(BaseSettings):
     # V3: t_dev 0.4610168 (dev FPR 0.117 -> 0.124, recall 0.871 -> 0.880); the PREREG rule would keep 0.5, the
     # project owner chose t_dev on 01/11 (REPORT "Sai lệch so với đăng ký trước"). Lineage (b): 0.74908721.
     DECISION_THRESHOLD: float = 0.4610168
+    # V7 C1: directory with the extension model files + manifest.json (served at /api/v1/models/<file>).
+    ADDON_MODEL_DIR: str = "/home/aiotlab/hoangan/eval_runs/v7/addon_models_student"  # C3(i) student, gate passed
     # V7 B2: three-label display (P0 score unchanged). Thresholds chosen on DEV only
     # (eval_runs/v6/fpr_op/result.json, frame, P0): t_low = largest t with FNR_DEV <= 5 %, t_high = FPR_DEV 5 %.
     # score >= t_high -> FAKE; score < t_low -> REAL; otherwise UNCERTAIN. `verdict` stays binary (DECISION_THRESHOLD).

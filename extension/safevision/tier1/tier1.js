@@ -1,4 +1,4 @@
-// SafeVision tầng 1 trên máy (Kiểu 3): YuNet → căn mặt DeepfakeBench (5 điểm, scale 1,3, 256×256) → blending
+// SafeVision tầng 1 trên máy (Kiểu 3): YuNet → căn mặt DeepfakeBench (5 điểm, scale 1,3, 256×256) → bộ phân loại (0.3.0: học trò C3 224; trước: blending)
 // SwinV2-B (onnxruntime-web, wasm) → isotonic V3 = B. Cảnh báo CHỈ khi B ≥ t_B (FPR_DEV 5%).
 // Cùng logic với tools/v6/tier1_device_ref.py (tham chiếu Python, đã đo trên DEV).
 // Không gửi gì ra mạng: mô hình và cấu hình nằm trong gói extension.
@@ -69,7 +69,8 @@ export function decodeYunet(out, { scoreThr = 0.9, nmsThr = 0.3, size = 640 } = 
   return keep;
 }
 
-export function calibrate(p, cal) {   // np.interp (isotonic, out_of_bounds = clip)
+export function calibrate(p, cal) {   // np.interp (isotonic, out_of_bounds = clip); no calibrator ⇒ identity (C3 student)
+  if (!cal) return p;
   const x = cal.x, y = cal.y;
   if (p <= x[0]) return y[0];
   if (p >= x[x.length - 1]) return y[y.length - 1];
@@ -82,16 +83,24 @@ const now = () => performance.now();
 const canvas = (w, h) => (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(w, h)
   : Object.assign(document.createElement('canvas'), { width: w, height: h }));
 
+export function label3Of(B, tLow, tHigh) {
+  if (B >= tHigh) return 'fake';
+  if (tLow !== null && tLow !== undefined && B < tLow) return 'real';
+  return tLow === null || tLow === undefined ? 'real' : 'uncertain';  // không có t_low ⇒ hai nhãn như 0.2.0
+}
+
 export class Tier1 {
   constructor(ort, base, cfg) { this.ort = ort; this.base = base; this.cfg = cfg; }
 
+  // opts.loadModel(spec) → Uint8Array: models listed in cfg.models are downloaded (0.3.0), others read from the package.
   static async create(ort, base, opts = {}) {
-    const cfg = await (await fetch(`${base}/config.json`)).json();
+    const cfg = opts.config || await (await fetch(`${base}/config.json`)).json();
     const t = new Tier1(ort, base, cfg);
-    const so = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
+    const so = { executionProviders: opts.executionProviders || ['wasm'], graphOptimizationLevel: 'all' };
+    const src = async (key) => (cfg.models?.[key] && opts.loadModel ? opts.loadModel(cfg.models[key]) : `${base}/${cfg[key]}`);
     const t0 = now();
-    t.det = await ort.InferenceSession.create(`${base}/${cfg.yunet}`, so);
-    t.blend = await ort.InferenceSession.create(`${base}/${cfg.blending}`, so);
+    t.det = await ort.InferenceSession.create(await src('yunet'), so);
+    t.blend = await ort.InferenceSession.create(await src('blending'), so);
     t.loadMs = now() - t0;
     t.threshold = opts.threshold ?? cfg.threshold_B;
     return t;
@@ -124,11 +133,18 @@ export class Tier1 {
     return cv;
   }
 
+  // Tier-1 classifier: blending (256) or the C3 student (cfg.input_size 224: the 256 crop is resized, like PIL bilinear).
   async blending(cv) {
-    const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, 256, 256).data, N = 256 * 256;
+    const S = this.cfg.input_size || 256;
+    if (S !== 256) {
+      const r = canvas(S, S), rx = r.getContext('2d', { willReadFrequently: true });
+      rx.imageSmoothingEnabled = true; rx.imageSmoothingQuality = 'medium';
+      rx.drawImage(cv, 0, 0, S, S); cv = r;
+    }
+    const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, S, S).data, N = S * S;
     const t = new Float32Array(3 * N);
     for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) t[c * N + i] = (d[4 * i + c] / 255 - MEAN[c]) / STD[c];
-    const lg = (await this.blend.run({ input: new this.ort.Tensor('float32', t, [1, 3, 256, 256]) })).logits.data;
+    const lg = (await this.blend.run({ input: new this.ort.Tensor('float32', t, [1, 3, S, S]) })).logits.data;
     const m = Math.max(lg[0], lg[1]);
     return Math.exp(lg[1] - m) / (Math.exp(lg[0] - m) + Math.exp(lg[1] - m));
   }
@@ -144,14 +160,17 @@ export class Tier1 {
     const raw = await this.blending(cv);
     const B = calibrate(raw, this.cfg.calibrator);
     const t3 = now();
-    return { face: true, raw, B, alert: B >= this.threshold, det: f, ms: { detect: t1 - t0, crop: t2 - t1, blending: t3 - t2, total: t3 - t0 } };
+    return { face: true, raw, B, alert: B >= this.threshold, label3: this.label3(B), det: f, ms: { detect: t1 - t0, crop: t2 - t1, blending: t3 - t2, total: t3 - t0 } };
   }
 
   // Video: lấy mẫu k khung (đã có mặt), gộp = trung bình B (như mức video của việc 0); cảnh báo khi trung bình ≥ t.
-  static aggregate(results, threshold) {
+  static aggregate(results, threshold, tLow = null) {
     const fs = results.filter(r => r.face);
     if (!fs.length) return { face: false, alert: false, n: 0 };
     const B = fs.reduce((s, r) => s + r.B, 0) / fs.length;
-    return { face: true, B, alert: B >= threshold, n: fs.length };
+    return { face: true, B, alert: B >= threshold, label3: label3Of(B, tLow, threshold), n: fs.length };
   }
+
+  // 0.3.0 (C3ii): ba nhãn trên máy; ngưỡng chọn trên DEV-máy (config t_low, t_high = threshold).
+  label3(B) { return label3Of(B, this.cfg.t_low ?? null, this.threshold); }
 }

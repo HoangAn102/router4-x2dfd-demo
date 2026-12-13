@@ -1,5 +1,6 @@
 // SafeVision extension — client API (dùng được trong trang extension và trong node --test).
-export const DEFAULT_API = 'https://safevision-vhsu.onrender.com/gpu-api';
+export { DEFAULT_API } from './defaults.js';
+import { DEFAULT_API } from './defaults.js';
 const ERR = {
   NO_FACE_DETECTED: 'Không tìm thấy khuôn mặt trong ảnh.',
   INVALID_IMAGE: 'Ảnh không hợp lệ hoặc định dạng không hỗ trợ.',
