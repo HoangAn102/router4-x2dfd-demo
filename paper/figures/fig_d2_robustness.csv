@@ -1,0 +1,43 @@
+panel,series,level,auc
+P0 (máy chủ),CDF,clean,0.7687666666666666
+P0 (máy chủ),DFDC,clean,0.7793722222222224
+P0 (máy chủ),DFF_test,clean,0.9985666666666666
+P0 (máy chủ),FFPP_test,clean,0.9184888888888888
+P0 (máy chủ),CDF,jpeg90,0.7048111111111112
+P0 (máy chủ),DFDC,jpeg90,0.7585499999999998
+P0 (máy chủ),DFF_test,jpeg90,0.9943833333333332
+P0 (máy chủ),FFPP_test,jpeg90,0.8572722222222222
+P0 (máy chủ),CDF,jpeg70,0.6210444444444444
+P0 (máy chủ),DFDC,jpeg70,0.7077055555555557
+P0 (máy chủ),DFF_test,jpeg70,0.9892055555555556
+P0 (máy chủ),FFPP_test,jpeg70,0.7709166666666667
+P0 (máy chủ),CDF,jpeg50,0.6099833333333334
+P0 (máy chủ),DFDC,jpeg50,0.6773055555555556
+P0 (máy chủ),DFF_test,jpeg50,0.980111111111111
+P0 (máy chủ),FFPP_test,jpeg50,0.7083055555555556
+P0 (máy chủ),CDF,resize05,0.5782833333333335
+P0 (máy chủ),DFDC,resize05,0.5805055555555556
+P0 (máy chủ),DFF_test,resize05,0.8878166666666667
+P0 (máy chủ),FFPP_test,resize05,0.6143000000000001
+P0 (máy chủ),CDF,messenger2x,0.5859833333333333
+P0 (máy chủ),DFDC,messenger2x,0.6514166666666666
+P0 (máy chủ),DFF_test,messenger2x,0.9830333333333332
+P0 (máy chủ),FFPP_test,messenger2x,0.7100055555555556
+P0 (máy chủ),CDF,screenshot,0.7674222222222222
+P0 (máy chủ),DFDC,screenshot,0.8038222222222222
+P0 (máy chủ),DFF_test,screenshot,0.9503722222222224
+P0 (máy chủ),FFPP_test,screenshot,0.8931611111111111
+Addon tầng 1 (DEV-máy),blending (tầng 1 cũ),clean,0.8014861403963259
+Addon tầng 1 (DEV-máy),blending (tầng 1 cũ),jpeg90,0.7849916871890893
+Addon tầng 1 (DEV-máy),blending (tầng 1 cũ),jpeg70,0.7488666691788081
+Addon tầng 1 (DEV-máy),blending (tầng 1 cũ),jpeg50,0.6969317336949225
+Addon tầng 1 (DEV-máy),blending (tầng 1 cũ),resize05,0.7492181675511392
+Addon tầng 1 (DEV-máy),blending (tầng 1 cũ),messenger2x,0.7099832668849343
+Addon tầng 1 (DEV-máy),blending (tầng 1 cũ),screenshot,0.7852836652858006
+Addon tầng 1 (DEV-máy),học trò C3 (tầng 1 mới),clean,0.9276555905702882
+Addon tầng 1 (DEV-máy),học trò C3 (tầng 1 mới),jpeg90,0.9146403848487136
+Addon tầng 1 (DEV-máy),học trò C3 (tầng 1 mới),jpeg70,0.9060273375613768
+Addon tầng 1 (DEV-máy),học trò C3 (tầng 1 mới),jpeg50,0.870928438780423
+Addon tầng 1 (DEV-máy),học trò C3 (tầng 1 mới),resize05,0.8740845994097716
+Addon tầng 1 (DEV-máy),học trò C3 (tầng 1 mới),messenger2x,0.8855365818239425
+Addon tầng 1 (DEV-máy),học trò C3 (tầng 1 mới),screenshot,0.9178241733000544

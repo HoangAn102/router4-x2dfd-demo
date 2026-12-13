@@ -1,0 +1,7 @@
+metric,model,value
+AUC DEV-máy,blending SwinV2-B (338 MB),0.8014861403963259
+AUC DEV-máy,học trò EffNet-B0 (15 MB),0.9276555905702882
+"Thời gian / ảnh, Chromium 1 luồng (ms)",blending SwinV2-B (338 MB),2141.0
+"Thời gian / ảnh, Chromium 1 luồng (ms)",học trò EffNet-B0 (15 MB),144.44999980926514
+"Quyết trên máy, không gửi ảnh (%)",blending SwinV2-B (338 MB),32.09249858996051
+"Quyết trên máy, không gửi ảnh (%)",học trò EffNet-B0 (15 MB),70.21996615905245
