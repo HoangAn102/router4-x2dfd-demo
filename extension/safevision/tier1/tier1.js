@@ -69,7 +69,8 @@ export function decodeYunet(out, { scoreThr = 0.9, nmsThr = 0.3, size = 640 } = 
   return keep;
 }
 
-export function calibrate(p, cal) {   // np.interp (isotonic, out_of_bounds = clip)
+export function calibrate(p, cal) {   // np.interp (isotonic, out_of_bounds = clip); no calibrator ⇒ identity (C3 student)
+  if (!cal) return p;
   const x = cal.x, y = cal.y;
   if (p <= x[0]) return y[0];
   if (p >= x[x.length - 1]) return y[y.length - 1];
@@ -132,11 +133,18 @@ export class Tier1 {
     return cv;
   }
 
+  // Tier-1 classifier: blending (256) or the C3 student (cfg.input_size 224: the 256 crop is resized, like PIL bilinear).
   async blending(cv) {
-    const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, 256, 256).data, N = 256 * 256;
+    const S = this.cfg.input_size || 256;
+    if (S !== 256) {
+      const r = canvas(S, S), rx = r.getContext('2d', { willReadFrequently: true });
+      rx.imageSmoothingEnabled = true; rx.imageSmoothingQuality = 'medium';
+      rx.drawImage(cv, 0, 0, S, S); cv = r;
+    }
+    const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, S, S).data, N = S * S;
     const t = new Float32Array(3 * N);
     for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) t[c * N + i] = (d[4 * i + c] / 255 - MEAN[c]) / STD[c];
-    const lg = (await this.blend.run({ input: new this.ort.Tensor('float32', t, [1, 3, 256, 256]) })).logits.data;
+    const lg = (await this.blend.run({ input: new this.ort.Tensor('float32', t, [1, 3, S, S]) })).logits.data;
     const m = Math.max(lg[0], lg[1]);
     return Math.exp(lg[1] - m) / (Math.exp(lg[0] - m) + Math.exp(lg[1] - m));
   }
