@@ -59,16 +59,24 @@ Tiêu đề tạm: *Router chọn chuyên gia cho mô hình thị giác–ngôn 
 - 5.1 Web:
   - **Bảng 5** thời gian (§5: worker thường trực, kết luận trước, streaming, giảm VRAM 21.022 → 17.530 MiB, đo lại 17.410 MiB ngày 12/12);
   - **Hình 4** `fig_latency`, **Hình 4b** `fig_latency_async`.
+  - V7 (§15.1): dlib trên ≤ 1024 px + PNG mức 1 ⇒ 12 MP 9,35 → 5,70 s (local). FE thu nhỏ trượt gate 2 lần ⇒ nêu như kết quả âm.
+  - Ba nhãn (§15.2).
 - 5.2 Extension:
   - Kiểu 1 (menu chuột phải);
   - Kiểu 3 (tầng 1 trên máy, chỉ cảnh báo khi B ≥ ngưỡng FPR_DEV 5%).
   - **Bảng 6:** máy so với máy chủ trên DEV + thời gian/CPU (§14).
+  - 0.3.0 (§15.3): học trò EfficientNet-B0 chưng cất từ P0 thay blending. **Hình 5** `fig_addon_student`. Hai tầng: 70% ảnh quyết trên máy.
+  - Kết quả âm (gate PREREG trượt): int8, YuNet thay dlib.
+- 5.3 Đời thực (D2, §15.5): **Hình 6** `fig_d2_robustness`.
+  - P0 dễ vỡ với JPEG (bỏ sót giả) và ảnh thu nhỏ (FPR 82–94%).
+  - Học trò bền hơn blending ở 7/7 mức.
 
 ## 6. Giới hạn
 - Tập chuẩn đã xem nhiều lần; DF40 dùng lần thứ ba.
 - Ngưỡng DEV trong miền không giữ FPR ngoài miền (§13).
 - Video chưa có giao thức tổng hợp trên web.
-- Tầng 1 không bắt được ảnh diffusion.
+- Tầng 1 blending không bắt được ảnh diffusion. Học trò 0.3.0 bắt được: DFF_val AUC 0,992.
+- P0 vỡ dưới nén/thu nhỏ kiểu mạng xã hội (D2); chưa train lại (khóa số liệu).
 - Chưa có xác nhận trên tập chưa dùng (Deepfake-Eval-2024: PREREG viết khi có quyền tải, chưa chấm).
 
 ## 7. Kết luận
