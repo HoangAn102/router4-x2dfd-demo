@@ -34,6 +34,20 @@ def non_lora(path, dev):
     return {k: v.to(dev, torch.float16) for k, v in d.items()}
 
 
+def compat_adapter(src, dst):
+    """The author's adapter_config.json has keys newer than the installed peft (corda_config, eva_config, ...).
+    Copy only the config, dropping unknown keys; the weights are symlinked (author files are never modified)."""
+    from peft import LoraConfig
+    dst.mkdir(parents=True, exist_ok=True)
+    cfg = json.loads(Path(src, "adapter_config.json").read_text())
+    known = set(LoraConfig.__dataclass_fields__) | {"peft_type", "task_type", "base_model_name_or_path", "revision", "auto_mapping"}
+    (dst / "adapter_config.json").write_text(json.dumps({k: v for k, v in cfg.items() if k in known}, indent=1))
+    w = dst / "adapter_model.safetensors"
+    if not w.exists():
+        w.symlink_to(Path(src, "adapter_model.safetensors"))
+    return str(dst)
+
+
 def frames():
     f = pd.read_csv(R6 / "frames_full.csv")
     sc = lambda p, c: pd.read_csv(p).drop_duplicates("image_path").set_index("image_path")[c]
@@ -68,7 +82,7 @@ def main():
         proj = {"p0": non_lora(V3, "cuda"), "a": non_lora(R.LORA_AUTHOR, "cuda")}
         assert set(proj["p0"]) == set(proj["a"]) and all("mm_projector" in k for k in proj["p0"]), list(proj["p0"])[:5]
         model = PeftModel.from_pretrained(base, V3, adapter_name="p0")
-        model.load_adapter(R.LORA_AUTHOR, adapter_name="a")
+        model.load_adapter(compat_adapter(R.LORA_AUTHOR, a.out / "author_adapter_compat"), adapter_name="a")
         model.eval(); inner = model.base_model.model
         vt = inner.get_vision_tower()
         if not vt.is_loaded:
