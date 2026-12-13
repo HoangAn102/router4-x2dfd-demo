@@ -384,7 +384,22 @@ Nguồn: `eval_runs/v7/a1_before_main/summary.json`, `a2_branch/summary_d1024.js
 - **Hai tầng với blending fp32** (trong mẫu, `eval_runs/v7/c3_two_tier/blending_fp32/`):
   - quyết trên máy 32,1% (FPR 1,5%, FNR 3,1%);
   - phần còn lại gửi P0, 3 nhãn ⇒ FPR 5,6%, FNR 7,7%, không chắc 17,3%.
-- **Học trò C3(i):** [chưa đo].
+- **Học trò C3(i)** (EfficientNet-B0 chưng cất từ P0; PREREG §2): **gate ĐẠT** ⇒ thay tầng 1 (`eval_runs/v7/c3_student/gate.json`).
+
+  | | blending | học trò | gate |
+  |---|---|---|---|
+  | AUC DEV-máy (1.773) | 0,801 | **0,928** (Δ +12,6 [+10,2; +15,3]) | ≥ +2 điểm |
+  | Kích thước | 338 MB | **15,3 MB** | ≤ 30 MB |
+  | Chromium WASM 1 luồng, trung vị | ≈ 2,15 s | **144 ms** (p90 151) | ≤ 500 ms |
+
+  - Train 30.000 khung, 4 miền train; trùng video/ảnh với DEV-máy = 0.
+  - Chọn epoch theo DEV-dlib: epoch 9, AUC 0,923.
+  - JS so với Python: AUC 0,944 / 0,942; trùng 3 nhãn 97,6%.
+- **Hai tầng với học trò** (trong mẫu, `eval_runs/v7/c3_two_tier/student/`):
+  - quyết trên máy **70,2%** (blending: 32,1%);
+  - chỉ trên máy: FPR 4,9%, FNR 5,0%;
+  - có server, 3 nhãn: FPR 7,1%, FNR 7,4%, không chắc 10,0%.
+- **Gói 0.3.0 cuối:** 3,22 MB + mô hình 16 MB tải lần đầu; E2E 17/17; cảnh báo đầu tiên sau 1,9 s (`eval_runs/v7/ext_030s_e2e/`).
 
 ### 15.4 Server: ghép P0 + a (D1, ĐỊNH HƯỚNG; xác nhận = Deepfake-Eval-2024, chưa chấm)
 - s = (P0 + a_cal)/2:
@@ -392,7 +407,14 @@ Nguồn: `eval_runs/v7/a1_before_main/summary.json`, `a2_branch/summary_d1024.js
   - FNR giảm ở 13/13 tập;
   - FPR tăng có ý nghĩa ở 9/13 tập.
   - ⇒ Đạt cả 2 tiêu chí ở 4/13 (`eval_runs/v7/d1_fusion/tables.md`).
-- VRAM multi-adapter: [chưa đo].
+- **Multi-adapter** (1 base + 2 LoRA, 40 ảnh DEV; `eval_runs/v7/d1_multiadapter/`):
+
+  | | VRAM đỉnh | Thời gian |
+  |---|---|---|
+  | Multi-adapter | 13,53 GiB | P0 179 ms + a 179 ms = 375 ms/ảnh; đổi adapter 12 ms |
+  | 1 LoRA (web hiện tại) | 13,90 GiB | 176 ms |
+
+  - Khớp R6: |Δ| ≤ 0,0066, 40/40 đúng khuôn.
 
 ### 15.5 Suy giảm kiểu mạng xã hội (D2, PREREG; ngưỡng từ DEV sạch)
 Addon tầng 1 (DEV-máy):
@@ -405,7 +427,27 @@ Addon tầng 1 (DEV-máy):
 | thu 0,5× | — | — | **10,0%** |
 
 - Nguồn: `eval_runs/v7/d2_degrade/tables.md`.
-- P0 (server): [chưa đo].
+- **Học trò** (cùng khung, ngưỡng chọn trên DEV-máy sạch; `tables_student.md`): AUC cao hơn blending ở **7/7 mức** (đếm bằng code).
+  - sạch 0,928;
+  - JPEG q50 0,871;
+  - messenger 2× 0,886;
+  - thu 0,5× 0,874.
+
+**P0 (server)**: 300 thật + 300 giả mỗi tập, ngưỡng 0,461; tập đã xem ⇒ định hướng; `eval_runs/v7/d2_degrade/tables.md`.
+
+| Mức | FFPP_test FPR / FNR % | CDF FPR / FNR % | AUC FFPP_test / CDF |
+|---|---|---|---|
+| sạch | 16,3 / 11,7 | 18,0 / 42,0 | 0,918 / 0,769 |
+| JPEG q90 | 3,0 / 40,0 | 5,7 / 67,3 | 0,857 / 0,705 |
+| JPEG q50 | 14,0 / 56,7 | 10,3 / 75,0 | 0,708 / 0,610 |
+| thu 0,5× | **94,0** / 3,3 | **82,0** / 4,7 | 0,614 / 0,578 |
+| messenger 2× | 9,7 / 61,0 | 12,3 / 76,0 | 0,710 / 0,586 |
+| screenshot | 27,7 / 9,0 | 24,0 / 43,0 | 0,893 / 0,767 |
+
+- Nén JPEG ⇒ P0 bỏ sót giả (FNR ×3–5).
+- Ảnh bị thu nhỏ rồi phóng lại ⇒ gọi gần hết ảnh thật là Giả.
+- DFF (diffusion) bền nhất: AUC ≥ 0,95, trừ thu 0,5× (0,87–0,89).
+- **Hạn chế chính cho triển khai đời thực.**
 
 ### 15.6 So sánh công bằng a / A30 / P0 (D3; nguồn §10)
 `eval_runs/v7/d3_fair/tables.md`.
