@@ -1,4 +1,4 @@
-// SafeVision tầng 1 trên máy (Kiểu 3): YuNet → căn mặt DeepfakeBench (5 điểm, scale 1,3, 256×256) → blending
+// SafeVision tầng 1 trên máy (Kiểu 3): YuNet → căn mặt DeepfakeBench (5 điểm, scale 1,3, 256×256) → bộ phân loại (0.3.0: học trò C3 224; trước: blending)
 // SwinV2-B (onnxruntime-web, wasm) → isotonic V3 = B. Cảnh báo CHỈ khi B ≥ t_B (FPR_DEV 5%).
 // Cùng logic với tools/v6/tier1_device_ref.py (tham chiếu Python, đã đo trên DEV).
 // Không gửi gì ra mạng: mô hình và cấu hình nằm trong gói extension.

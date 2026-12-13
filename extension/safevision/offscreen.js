@@ -1,4 +1,4 @@
-// SafeVision — trang ẩn: chạy tầng 1 trên máy (YuNet + blending, onnxruntime-web wasm). Không gửi gì ra mạng ngoài
+// SafeVision — trang ẩn: chạy tầng 1 trên máy (YuNet + bộ phân loại tầng 1, onnxruntime-web wasm). Không gửi gì ra mạng ngoài
 // việc tải đúng ảnh đang hiện trên trang (bằng quyền host của extension, không kèm cookie).
 import * as ort from './ort/ort.wasm.min.mjs';
 import { Tier1 } from './tier1/tier1.js';

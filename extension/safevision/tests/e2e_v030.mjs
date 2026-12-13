@@ -1,7 +1,7 @@
 // E2E 0.3.0 (C4/C5): nạp gói 0.3.0 vào Chromium đầy đủ (--headless=new); máy chủ giả = messenger.com:PORT (cùng phục vụ
 // trang test, /api/v1/models/<tệp> từ MODEL_DIR và /api/v1/analyze/image trả REAL). apiBase đặt về máy chủ giả.
 //   node tests/e2e_v030.mjs EXT_DIR SITE_DIR MODEL_DIR OUT_DIR
-// SITE_DIR: fake.jpg (B 1,0), real.jpg (B = t_low ⇒ KHÔNG CHẮC), real_low.jpg (B < t_low ⇒ không hiện), noface.png, fake.webm.
+// SITE_DIR: fake.jpg (B ≥ t_high), real.jpg (t_low ≤ B < t_high ⇒ KHÔNG CHẮC), real_low.jpg (B < t_low ⇒ không hiện), noface.png, fake.webm.
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -73,7 +73,7 @@ try {
   const t0 = Date.now();
   await page.goto(`http://messenger.com:${port}/test.html`);
   await page.waitForSelector('#fake[data-safevision="fake"]', { timeout: 300000 }).catch(() => {});
-  res.ms_to_first_alert = Date.now() - t0;   // gồm tải mô hình lần đầu (338 MB qua localhost)
+  res.ms_to_first_alert = Date.now() - t0;   // gồm tải mô hình lần đầu (mô hình tầng 1 qua localhost)
   await page.waitForTimeout(12000);
   const ids = ['fake', 'real', 'reallow', 'noface', 'tiny', 'vid'];
   const st = await page.evaluate((ids) => Object.fromEntries(ids.map(id => [id, document.getElementById(id).dataset.safevision || null])), ids);
@@ -86,7 +86,7 @@ try {
   const ms = await sw.evaluate(() => chrome.storage.local.get('modelStatus'));
   ok('trạng thái mô hình = sẵn sàng', JSON.stringify(ms).includes('ready'), JSON.stringify(ms).slice(0, 200));
   ok('ảnh giả: viền đỏ', st.fake === 'fake', `${res.ms_to_first_alert} ms`);
-  ok('ảnh B = t_low: nhãn vàng KHÔNG CHẮC', st.real === 'uncertain' && yellow.some(t => t.includes('KHÔNG CHẮC')), st.real);
+  ok('ảnh t_low ≤ B < t_high: nhãn vàng KHÔNG CHẮC', st.real === 'uncertain' && yellow.some(t => t.includes('KHÔNG CHẮC')), st.real);
   ok('ảnh thật B < t_low: không hiện gì', st.reallow === null, st.reallow);
   ok('ảnh không có mặt / < 96 px: bỏ qua', st.noface === null && st.tiny === null);
   ok('video giả: viền đỏ', st.vid === 'fake');

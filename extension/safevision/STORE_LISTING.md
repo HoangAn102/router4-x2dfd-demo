@@ -47,6 +47,10 @@ Không dùng mã từ xa: mọi JS nằm trong gói; không `eval`.
   - Mọi JS vẫn nằm trong gói.
 - **Ba nhãn trên máy:** GIẢ / KHÔNG CHẮC (nhãn vàng "Hãy gọi điện xác minh trực tiếp với người thân") / không đánh dấu.
 - **Tuỳ chọn "Gửi ảnh không chắc lên máy chủ"** (trang Tuỳ chọn, mặc định TẮT). Khi bật, ảnh mà máy đánh giá "không chắc" được gửi như một lần "Kiểm tra ảnh này"; có giới hạn tần suất.
+- **Mô hình trên máy = học trò EfficientNet-B0 (16 MB)**, chưng cất từ mô hình máy chủ, thay blending SwinV2-B (338 MB). Gate PREREG đạt:
+  - AUC DEV-máy 0,928 so với 0,801;
+  - 144 ms/ảnh (1 luồng wasm), so với ~2,1 s;
+  - nguồn `eval_runs/v7/c3_student/gate.json`.
 - Int8 vẫn không dùng: lần đo lại 12/12 AUC giảm 4,5 điểm, gate yêu cầu ≤ 0,5 (`eval_runs/v7/c2_int8`).
 
 ## Công khai dữ liệu (Privacy practices tab)
