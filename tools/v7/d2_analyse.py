@@ -57,16 +57,16 @@ def server(o):
     return pd.DataFrame(rows)
 
 
-def addon(o, tag):
+def addon(o, tag, clean_path, clean_col):
     th = json.loads(Path(f"/home/aiotlab/hoangan/eval_runs/v7/c3_two_tier/{tag}/result.json").read_text())
     lo, hi = th["t_low"], th["t_high"]
     base = pd.read_csv("/home/aiotlab/hoangan/eval_runs/v6/tier1_dev/detect.csv", dtype={"video": str})[["i", "dataset", "video", "label"]]
     rows = []
     for lv in LEVELS:
-        p = Path("/home/aiotlab/hoangan/eval_runs/v6/tier1_dev/scores.csv") if lv == "clean" else o / "addon" / lv / f"scores_{tag}.csv"
+        p = Path(clean_path) if lv == "clean" else o / "addon" / lv / f"scores_{tag}.csv"
         if not p.exists():
             continue
-        sc = pd.read_csv(p); col = "B_dev" if lv == "clean" else tag
+        sc = pd.read_csv(p); col = clean_col if lv == "clean" else tag
         if "face" in sc:
             sc = sc[sc.face == 1]
         d = base.merge(sc[["i", col]].rename(columns={col: "s"}), on="i", how="left")
@@ -88,10 +88,12 @@ def table(m, title, extra=""):
 
 
 ap = argparse.ArgumentParser(); ap.add_argument("--out", default="/home/aiotlab/hoangan/eval_runs/v7/d2_degrade")
-ap.add_argument("--addon-tag", default="blending_fp32"); a = ap.parse_args(); o = Path(a.out)
-s = server(o); s.to_csv(o / "server_metrics.csv", index=False)
-ad = addon(o, a.addon_tag); ad.to_csv(o / "addon_metrics.csv", index=False)
+ap.add_argument("--addon-tag", default="blending_fp32")
+ap.add_argument("--addon-clean", default="/home/aiotlab/hoangan/eval_runs/v6/tier1_dev/scores.csv"); ap.add_argument("--addon-clean-col", default="B_dev")
+ap.add_argument("--suffix", default=""); a = ap.parse_args(); o = Path(a.out)
+s = server(o); s.to_csv(o / f"server_metrics{a.suffix}.csv", index=False)
+ad = addon(o, a.addon_tag, a.addon_clean, a.addon_clean_col); ad.to_csv(o / f"addon_metrics{a.suffix}.csv", index=False)
 txt = ["# D2 — suy giảm kiểu mạng xã hội (PREREG_V7_SERVER; ngưỡng cố định từ DEV sạch)", "",
        table(s, "P0 (server)", f"Ngưỡng 2 nhãn {T}; 3 nhãn {LO}/{HI}. FFPP_dev, DFF_val = DEV; còn lại = tập đã xem."), "",
        table(ad, f"Addon tầng 1 ({a.addon_tag}, DEV-máy, ảnh nguyên khung)", "FPR/FNR tại ngưỡng cảnh báo trên máy (= t_high).")]
-(o / "tables.md").write_text("\n".join(txt) + "\n"); print("\n".join(txt))
+(o / f"tables{a.suffix}.md").write_text("\n".join(txt) + "\n"); print("\n".join(txt))
