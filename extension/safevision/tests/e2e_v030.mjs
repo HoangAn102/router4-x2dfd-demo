@@ -81,7 +81,8 @@ try {
   const yellow = await page.locator('.safevision-badge').allTextContents();
   await page.screenshot({ path: path.join(OUT, 'messenger_on.png') });
   res.state_on = st; res.badges = yellow;
-  const dl = () => log.filter(l => l.endsWith('/api/v1/models/blending.onnx')).length;
+  const modelFile = JSON.parse(fs.readFileSync(path.join(EXT, 'tier1', 'config.json'))).models.blending.file;
+  const dl = () => log.filter(l => l.endsWith(`/api/v1/models/${modelFile}`)).length;
   ok('mô hình tải lần đầu từ máy chủ (1 lần)', dl() === 1, dl());
   const ms = await sw.evaluate(() => chrome.storage.local.get('modelStatus'));
   ok('trạng thái mô hình = sẵn sàng', JSON.stringify(ms).includes('ready'), JSON.stringify(ms).slice(0, 200));
