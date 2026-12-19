@@ -177,7 +177,9 @@ async function checkBefore(id) {   // 0.3.x: menu ⇒ openResult(srcUrl) (cửa 
   return out;
 }
 const check = MODE === 'after' ? checkAfter : checkBefore;
+const ONLY = process.env.BLOCKS ? process.env.BLOCKS.split(',') : null;   // chạy riêng vài khối (gỡ lỗi)
 async function block(name, ids, apiCfg) {
+  if (ONLY && !ONLY.includes(name)) return;
   await setApi(apiCfg.direct, apiCfg.render);
   apiState.sleepUntil = apiCfg.sleepMs ? Date.now() + apiCfg.sleepMs : 0;
   if (MODE === 'after') await page.evaluate(() => { try { localStorage.removeItem('svTunnelOrigin'); } catch {} });
