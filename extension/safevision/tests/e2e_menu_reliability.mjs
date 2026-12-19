@@ -116,7 +116,7 @@ const ctx = await chromium.launchPersistentContext(user, {
   executablePath: exe, headless: false, viewport: { width: 1300, height: 900 },
   env: { ...process.env, LD_LIBRARY_PATH: process.env.BROWSER_LIBS || '' },
   args: ['--headless=new', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`,
-    '--host-resolver-rules=MAP messenger.com 127.0.0.1, MAP scontent.test.fbcdn.net 127.0.0.1, MAP render.test 127.0.0.1, MAP tunnel.test 127.0.0.1'],
+    '--host-resolver-rules=MAP messenger.com 127.0.0.1, MAP scontent.test.fbcdn.net 127.0.0.1, MAP render.test 127.0.0.1, MAP tunnel.test 127.0.0.1, MAP safevision-vhsu.onrender.com ~NOTFOUND'],
 });
 const res = { mode: MODE, ext: EXT, runs: [], summary: {} };
 const API = `http://render.test:${PR}/gpu-api`;

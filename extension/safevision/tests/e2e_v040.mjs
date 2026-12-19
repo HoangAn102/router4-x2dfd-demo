@@ -83,7 +83,7 @@ const ctx = await chromium.launchPersistentContext(user, {
   executablePath: exe, headless: false, viewport: { width: 1500, height: 1000 },
   env: { ...process.env, LD_LIBRARY_PATH: process.env.BROWSER_LIBS || '' },
   args: ['--headless=new', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`,
-    '--host-resolver-rules=MAP messenger.com 127.0.0.1, MAP example.org 127.0.0.1'],
+    '--host-resolver-rules=MAP messenger.com 127.0.0.1, MAP example.org 127.0.0.1, MAP safevision-vhsu.onrender.com ~NOTFOUND'],
 });
 const res = { checks: {}, speed: {}, notes: [] };
 const ok = (k, v, info) => { res.checks[k] = { pass: !!v, info }; console.log(v ? 'PASS' : 'FAIL', k, info === undefined ? '' : JSON.stringify(info).slice(0, 240)); };

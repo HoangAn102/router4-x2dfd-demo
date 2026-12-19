@@ -26,7 +26,7 @@ const ok = (k, v, info) => { res.checks[k] = { pass: !!v, info }; console.log(v 
 const launch = () => chromium.launchPersistentContext(user, {
   executablePath: exe, headless: false, viewport: { width: 1200, height: 900 },
   env: { ...process.env, LD_LIBRARY_PATH: process.env.BROWSER_LIBS || '' },
-  args: ['--headless=new', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
+  args: ['--headless=new', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--host-resolver-rules=MAP safevision-vhsu.onrender.com ~NOTFOUND'],
 });
 
 async function readySW(ctx, prev) {
