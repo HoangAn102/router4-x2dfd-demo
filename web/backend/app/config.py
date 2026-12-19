@@ -128,7 +128,8 @@ class Settings(BaseSettings):
     ROUTER8_WRAPPER_ROOT: str = "/home/aiotlab/hoangan/router8_x2crop"
 
     # Public GPU endpoint used ONLY by the Render same-origin proxy.
-    GPU_API_ORIGIN: str = 'https://gains-how-cheque-enquiry.trycloudflare.com'
+    # Quick tunnel URL changes on every server reboot (19/12: new URL); the env var GPU_API_ORIGIN wins over this default.
+    GPU_API_ORIGIN: str = 'https://yukon-promotional-uniform-walking.trycloudflare.com'
     # V7 A2 fix 3: let the frontend call GPU_API_ORIGIN directly (GET /gpu-api/origin); off ⇒ always via Render.
     GPU_DIRECT_ENABLED: bool = True
     # CORS on the GPU server: only the Render site, local dev and the browser extension (V7 A2 fix 3).
