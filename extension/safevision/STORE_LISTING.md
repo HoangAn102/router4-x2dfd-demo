@@ -1,4 +1,4 @@
-# Hồ sơ Chrome Web Store — SafeVision 0.3.0 (NHÁP, CHƯA NỘP)
+# Hồ sơ Chrome Web Store — SafeVision 0.3.1 (NHÁP, CHƯA NỘP)
 
 > Chủ dự án tự nộp qua https://chrome.google.com/webstore/devconsole. Cần tài khoản nhà phát triển (phí đăng ký một lần) và trang chính sách quyền riêng tư công khai.
 
@@ -38,6 +38,9 @@ Không dùng mã từ xa: mọi JS nằm trong gói; không `eval`.
 
 > **Mục đích duy nhất cần viết lại** (từ 0.2.0): "Kiểm tra ảnh khuôn mặt có dấu hiệu bị làm giả, theo yêu cầu (menu chuột phải) hoặc tự động trên máy ở các trang người dùng bật."
 > 0.2.0: gói ~311 MB vì chứa mô hình blending fp32. Từ 0.3.0 mô hình không nằm trong gói (xem dưới).
+
+### Thay đổi ở 0.3.1 (sửa lỗi, không thêm quyền mới)
+- Sửa lỗi "Duplicate script ID 'sv-tier1'" trong service worker: các lần đồng bộ content script (cài, khởi động, đổi danh sách trang, cấp/thu quyền) nay chạy nối tiếp, dùng `updateContentScripts` khi đã đăng ký, không để lọt lỗi.
 
 ### Thay đổi ở 0.3.0 (không thêm quyền mới)
 - **Mô hình tải lần đầu, không nằm trong gói:**

@@ -21,33 +21,75 @@ async function getSites() {
   return sites || Object.fromEntries(DEFAULT_SITES.map(s => [s, true]));
 }
 
-// Đăng ký content script đúng cho các trang đang bật VÀ đã được cấp quyền.
-export async function syncContentScripts() {
+const csSpec = (matches) => ({ id: CS_ID, matches, js: ['content.js'], css: ['content.css'],
+  runAt: 'document_idle', allFrames: false, persistAcrossSessions: true });
+
+// Đặt đăng ký về đúng `matches` (rỗng ⇒ bỏ đăng ký). Đã có ⇒ updateContentScripts; chưa có ⇒ register;
+// register vẫn báo trùng ID (đăng ký cũ còn sót, vd. sau khi tải lại extension) ⇒ bỏ đăng ký rồi đăng ký lại.
+async function applyContentScripts(matches) {
+  const reg = await chrome.scripting.getRegisteredContentScripts({ ids: [CS_ID] });
+  if (!matches.length) {
+    if (reg.length) await chrome.scripting.unregisterContentScripts({ ids: [CS_ID] });
+    return;
+  }
+  if (reg.length) return chrome.scripting.updateContentScripts([csSpec(matches)]);
+  try {
+    await chrome.scripting.registerContentScripts([csSpec(matches)]);
+  } catch (e) {
+    if (!/duplicate/i.test(String(e?.message || e))) throw e;
+    await chrome.scripting.unregisterContentScripts({ ids: [CS_ID] }).catch(() => {});
+    await chrome.scripting.registerContentScripts([csSpec(matches)]);
+  }
+}
+
+async function computeMatches() {
   const sites = await getSites();
   const matches = [];
   for (const s of enabledSites(sites)) {
     const pats = pagePatterns(s);
     if (await chrome.permissions.contains({ origins: pats })) matches.push(...pats);
   }
-  const reg = await chrome.scripting.getRegisteredContentScripts({ ids: [CS_ID] });
-  if (reg.length) await chrome.scripting.unregisterContentScripts({ ids: [CS_ID] });
-  if (matches.length) {
-    await chrome.scripting.registerContentScripts([{ id: CS_ID, matches, js: ['content.js'], css: ['content.css'],
-      runAt: 'document_idle', allFrames: false, persistAcrossSessions: true }]);
-  }
   return matches;
 }
 
-chrome.runtime.onInstalled.addListener(async () => {
-  chrome.contextMenus.create({ id: MENU_ID, title: 'SafeVision: kiểm tra ảnh này', contexts: ['image'] });
-  const { sites } = await chrome.storage.sync.get({ sites: null });
-  if (!sites) await chrome.storage.sync.set({ sites: Object.fromEntries(DEFAULT_SITES.map(s => [s, true])) });
-  await syncContentScripts();
+// 0.3.1: onInstalled / onStartup / storage.onChanged / permissions.onAdded|onRemoved có thể gọi gần như cùng lúc
+// (bật một trang = cấp quyền + ghi danh sách; cài lần đầu = ghi danh sách mặc định trong onInstalled). Trước đây hai lần
+// chạy song song cùng thấy "chưa đăng ký" rồi cùng register ⇒ "Duplicate script ID 'sv-tier1'". Nay các lần đồng bộ
+// chạy NỐI TIẾP (mỗi lần đọc trạng thái mới nhất) và không bao giờ để lọt lỗi ra ngoài (không còn "Uncaught (in promise)").
+let syncChain = Promise.resolve();
+export function syncContentScripts() {
+  const run = syncChain.then(async () => {
+    const matches = await computeMatches();
+    await applyContentScripts(matches);
+    return matches;
+  }).catch((e) => {
+    console.warn('SafeVision: đồng bộ content script lỗi:', e?.message || e);
+    return null;
+  });
+  syncChain = run;
+  return run;
+}
+
+function createMenu() {
+  // Tải lại / cập nhật extension: xoá mục cũ trước để không lỗi trùng ID menu.
+  chrome.contextMenus.removeAll(() => {
+    void chrome.runtime.lastError;
+    chrome.contextMenus.create({ id: MENU_ID, title: 'SafeVision: kiểm tra ảnh này', contexts: ['image'] },
+      () => void chrome.runtime.lastError);
+  });
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  createMenu();
+  (async () => {
+    const { sites } = await chrome.storage.sync.get({ sites: null });
+    if (!sites) await chrome.storage.sync.set({ sites: Object.fromEntries(DEFAULT_SITES.map(s => [s, true])) });
+  })().catch(e => console.warn('SafeVision: onInstalled:', e?.message || e)).finally(() => syncContentScripts());
 });
-chrome.runtime.onStartup.addListener(syncContentScripts);
+chrome.runtime.onStartup.addListener(() => { syncContentScripts(); });
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'sync' && ch.sites) syncContentScripts(); });
-chrome.permissions.onAdded.addListener(syncContentScripts);
-chrome.permissions.onRemoved.addListener(syncContentScripts);
+chrome.permissions.onAdded.addListener(() => { syncContentScripts(); });
+chrome.permissions.onRemoved.addListener(() => { syncContentScripts(); });
 
 chrome.contextMenus.onClicked.addListener(async (info) => {
   if (info.menuItemId !== MENU_ID || !info.srcUrl) return;
