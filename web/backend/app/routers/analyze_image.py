@@ -23,6 +23,7 @@ def _is_timeout(exc: Exception) -> bool:
 
 
 _TIMING_KEYS = (  # Server-Timing metric name <- timing_ms key of the model worker
+    ("queue", "gpu_queue"),
     ("router", "routing"),
     ("expert", "expert_inference"),
     ("calib", "calibration"),

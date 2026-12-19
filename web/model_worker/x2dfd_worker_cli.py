@@ -221,17 +221,25 @@ def explain_with_train_prompt(question, *, model_path, model_base, max_new_token
     )[0].strip()
 
 
+class GenerationCancelled(Exception):
+    """V7 speed: a verdict request is waiting for the GPU; stop this explanation (it is regenerated later, greedy,
+    so the final text is unchanged)."""
+
+
 class PartialTextStreamer:
     """V6 streaming: HF generate() calls put() with the prompt ids first, then each new token (greedy, batch 1).
     Every `every` new tokens, `emit(text_so_far)` is called with the decode of the new tokens so far.
     Display only: the final answer is still decoded from generate()'s output sequences (explain_with_train_prompt),
     so streaming cannot change the explanation text."""
 
-    def __init__(self, emit, every=4):
+    def __init__(self, emit, every=4, cancel_file=None):
         self.emit, self.every, self.tokenizer = emit, max(int(every), 1), None
         self.ids, self._first, self._last = [], True, ""
+        self.cancel_file = cancel_file
 
     def put(self, value):
+        if self.cancel_file and os.path.exists(self.cancel_file):
+            raise GenerationCancelled(self.cancel_file)
         if self._first:  # prompt ids (or the empty ids LLaVA passes with inputs_embeds)
             self._first = False
             return
@@ -250,7 +258,7 @@ class PartialTextStreamer:
 
 
 def explain_stream_with_train_prompt(question, *, model_path, model_base, max_new_tokens=512, image_path=None,
-                                     emit=None, every=4):
+                                     emit=None, every=4, cancel_file=None):
     """Same generate() call as explain_with_train_prompt + a display-only streamer; same final decode."""
 
     tokenizer, out = _generate(
@@ -260,7 +268,7 @@ def explain_stream_with_train_prompt(question, *, model_path, model_base, max_ne
         max_new_tokens,
         False,
         image_path,
-        streamer=PartialTextStreamer(emit or (lambda t: None), every),
+        streamer=PartialTextStreamer(emit or (lambda t: None), every, cancel_file),
     )
 
     return tokenizer.batch_decode(
@@ -289,6 +297,7 @@ def _run_one(
     max_new_tokens,
     emit=None,
     stream_every=4,
+    cancel_file=None,
 ):
 
     image_path = (
@@ -353,15 +362,19 @@ def _run_one(
 
             # V6: partial lines {"partial": ...} are written by `emit` while generating; this final line is the
             # same text explain mode returns (same generate call and decode).
-            answer = explain_stream_with_train_prompt(
-                prompt,
-                model_path=lora_dir,
-                model_base=base_model,
-                max_new_tokens=max_new_tokens,
-                image_path=str(image_path),
-                emit=emit,
-                every=stream_every,
-            )
+            try:
+                answer = explain_stream_with_train_prompt(
+                    prompt,
+                    model_path=lora_dir,
+                    model_base=base_model,
+                    max_new_tokens=max_new_tokens,
+                    image_path=str(image_path),
+                    emit=emit,
+                    every=stream_every,
+                    cancel_file=cancel_file,
+                )
+            except GenerationCancelled:
+                return {"ok": True, "mode": "explain_stream", "cancelled": True, "done": True}
 
             return {
                 "ok": True,
@@ -431,6 +444,7 @@ def server_mode(args):
                 ),
                 emit=emit,
                 stream_every=int(req.get("stream_every", 4)),
+                cancel_file=req.get("cancel_file"),
             )
 
         except Exception as e:

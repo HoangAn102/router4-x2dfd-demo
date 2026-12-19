@@ -13,6 +13,10 @@ from web.backend.app.utils.logger import logger
 
 
 
+class ExplanationPreempted(Exception):
+    """V7 speed: the explanation was stopped because a verdict request was waiting for the GPU (caller retries)."""
+
+
 def three_label_fields(score):
     """V7 B2: display-only three-label verdict for a P0 score (empty when the flag is off)."""
     if not settings.THREE_LABEL_ENABLED:
@@ -343,6 +347,7 @@ class X2DFDClient:
         calibrated_score: float,
         verdict: str,
         on_partial=None,
+        cancel_file=None,
     ):
         """Original X2DFD explanation (greedy, same prompt as the score) + R7 consistency flag vs `verdict`.
 
@@ -353,6 +358,7 @@ class X2DFDClient:
         image_path = Path(image_path).expanduser().resolve(strict=True)
         prompt = self.build_wfs_prompt(selected_alias, calibrated_score)
         explanation = None
+        preempted = False
         try:
             stream = on_partial is not None
             payload = {
@@ -363,15 +369,22 @@ class X2DFDClient:
                 "base_model": self.base_model,
                 "max_new_tokens": self.ORIGINAL_EXPLANATION_MAX_NEW_TOKENS,
             }
+            if stream and cancel_file:
+                payload["cancel_file"] = str(cancel_file)  # V7 speed: preemptible by a waiting verdict
             # Non-streaming call is byte-identical to V5 (same payload, same _request signature).
             exp_response = await (self._request(payload, on_partial=on_partial) if stream else self._request(payload))
-            if exp_response.get("ok"):
+            if exp_response.get("cancelled"):
+                preempted = True
+            elif exp_response.get("ok"):
                 # NO post-processing.
                 explanation = exp_response.get("answer")
             else:
                 logger.warning("Original X2DFD explanation failed: %s", exp_response.get("error", "unknown"))
         except Exception as exc:
             logger.warning("Original X2DFD explanation unavailable: %s", exc)
+
+        if preempted:
+            raise ExplanationPreempted(str(cancel_file))
 
         # R7: the verdict always comes from the score; a contradicting explanation is only flagged (FE note).
         exp_label = self.explanation_label(explanation)

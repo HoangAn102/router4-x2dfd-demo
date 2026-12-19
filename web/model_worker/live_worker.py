@@ -21,11 +21,16 @@ from .base import BaseModelWorker
 from .explanation_store import STORE as EXPLANATIONS
 from .expert_client import ExpertClient
 from .router_client import RouterClient
-from .x2dfd_client import X2DFDClient
+from .x2dfd_client import ExplanationPreempted, X2DFDClient
 
 
 class LiveModelWorker(BaseModelWorker):
     """Production live model worker coordinating Router4, 4 Experts, Calibrators, and X²-DFD."""
+
+    # V7 speed: a verdict request never waits behind a background explanation (EXPLANATION_PREEMPT).
+    # Class defaults so instances built without __init__ (tests) also work.
+    _verdicts_waiting = 0
+    _explain_cancel: Optional[Path] = None
 
     def __init__(self):
         self.router_client = RouterClient()
@@ -112,11 +117,41 @@ class LiveModelWorker(BaseModelWorker):
 
         return components
 
+    def _preempt_explanation(self):
+        """V7 speed: ask a running background explanation to stop (it is regenerated later, same text)."""
+        if settings.EXPLANATION_PREEMPT and self._explain_cancel is not None:
+            try:
+                self._explain_cancel.touch()
+                logger.info("Verdict waiting: preempting background explanation.")
+            except OSError as exc:
+                logger.warning("Explanation preempt failed: %s", exc)
+
+    class _VerdictTurn:
+        """Count a waiting verdict and preempt explanations while it waits for the GPU lock."""
+
+        def __init__(self, worker):
+            self.worker, self.lock, self.wait_ms = worker, GpuLock(), 0.0
+
+        async def __aenter__(self):
+            w = self.worker
+            w._verdicts_waiting += 1
+            t = time.time()
+            try:
+                w._preempt_explanation()
+                await self.lock.__aenter__()
+            finally:
+                w._verdicts_waiting -= 1
+            self.wait_ms = (time.time() - t) * 1000
+            return self
+
+        async def __aexit__(self, *exc):
+            return await self.lock.__aexit__(*exc)
+
     async def analyze_image(self, image_path: Path, request_id: str) -> ImageAnalyzeResponse:
         t0 = time.time()
         logger.info(f"Starting live image analysis pipeline for {request_id} ({image_path.name})")
 
-        async with GpuLock():
+        async with self._VerdictTurn(self) as turn:
             # Step 1: Router4 classifies image into 1 of 4 experts
             t_route_0 = time.time()
             selected_expert, selected_alias, router_conf, margin = self.router_client.route_image(image_path)
@@ -163,6 +198,7 @@ class LiveModelWorker(BaseModelWorker):
             final=final_result,
             reliability=assess_reliability(router_conf, calibrated_score, final_result.on_template),
             timing_ms={
+                "gpu_queue": round(turn.wait_ms, 2),
                 "routing": round(t_route, 2),
                 "expert_inference": round(t_exp, 2),
                 "x2dfd_inference": round(t_mllm, 2),
@@ -208,12 +244,38 @@ class LiveModelWorker(BaseModelWorker):
         try:
             on_partial = None
             if settings.EXPLANATION_STREAM:
+                shown = [""]
+
                 def on_partial(text):
-                    EXPLANATIONS.set_partial(request_id, verdict, text)
-            async with GpuLock():
-                explanation, consistent = await self.x2dfd_client.explain(
-                    image_path, selected_alias, calibrated_score, verdict, on_partial=on_partial
-                )
+                    # A regenerated (previously preempted) explanation restarts from the first token: only show
+                    # text longer than what the viewer already has (greedy decoding ⇒ same prefix).
+                    if len(text) > len(shown[0]):
+                        shown[0] = text
+                        EXPLANATIONS.set_partial(request_id, verdict, text)
+            preemptible = settings.EXPLANATION_STREAM and settings.EXPLANATION_PREEMPT
+            cancel = Path(image_path).parent / "cancel"
+            attempt = 0
+            while True:
+                last = attempt >= settings.EXPLANATION_PREEMPT_MAX_RETRIES
+                async with GpuLock():
+                    if preemptible and not last and self._verdicts_waiting > 0:
+                        attempt += 1  # a verdict queued behind us: let it go first
+                        continue
+                    cancel.unlink(missing_ok=True)
+                    use_cancel = preemptible and not last
+                    self._explain_cancel = cancel if use_cancel else None
+                    try:
+                        explanation, consistent = await self.x2dfd_client.explain(
+                            image_path, selected_alias, calibrated_score, verdict, on_partial=on_partial,
+                            **({"cancel_file": cancel} if use_cancel else {}),
+                        )
+                        break
+                    except ExplanationPreempted:
+                        attempt += 1
+                        logger.info("Explanation %s preempted (attempt %d); regenerating later", request_id, attempt)
+                    finally:
+                        self._explain_cancel = None
+                await asyncio.sleep(0)  # let the waiting verdict take the lock (asyncio.Lock is FIFO)
             if explanation is None:
                 EXPLANATIONS.set_failed(request_id, verdict, "explanation unavailable")
             else:
@@ -247,7 +309,7 @@ class LiveModelWorker(BaseModelWorker):
         if not extracted_data:
             return []
 
-        async with GpuLock():
+        async with self._VerdictTurn(self):
 
             total = len(extracted_data)
 
@@ -439,7 +501,7 @@ class LiveModelWorker(BaseModelWorker):
         self, frame_path: Path, frame_idx: int, timestamp: float
     ) -> FrameResult:
         """Run single-frame through the complete Router -> Expert -> Calibrator -> X²-DFD pipeline."""
-        async with GpuLock():
+        async with self._VerdictTurn(self):
             selected_expert, selected_alias, router_conf, _ = self.router_client.route_image(frame_path)
             raw_score, calibrated_score = await self.expert_client.compute_expert_score(selected_expert, frame_path)
             final_result = await self.x2dfd_client.infer(

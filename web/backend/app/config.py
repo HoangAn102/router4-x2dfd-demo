@@ -32,8 +32,8 @@ class Settings(BaseSettings):
     # V7 A2: run the dlib face detector on a copy with longest side <= this (0 = off, full resolution).
     FACE_DETECT_MAX_SIDE: int = 1024  # V7 A2 fix 2: passed the gate 12/12 (0 = detect on the full image)
     # V7 A2: zlib level of the normalized PNG. Lossless at every level (same pixels); 6 (PIL default) took ~4.1 s
-    # for a 12 MP upload, 1 takes ~1.0 s.
-    NORMALIZED_PNG_COMPRESS_LEVEL: int = 1
+    # for a 12 MP upload, 1 takes ~1.0 s, 0 (stored, no compression) ~0.5 s + faster re-read (19/12).
+    NORMALIZED_PNG_COMPRESS_LEVEL: int = 0
     FACE_MIN_SIZE: int = 60
     # Fallback when strict Haar finds no face (OpenCV YuNet, MIT, opencv_zoo 2023mar).
     # 2026-10-26: found the face on 2/3 phone selfies Haar missed, 0/39 hits on face-free images.
@@ -59,6 +59,10 @@ class Settings(BaseSettings):
     # V6: while the background explanation is generated, expose the text so far (status "streaming", field
     # "partial") for the FE to show progressively. Needs EXPLANATION_ASYNC. Final text unchanged.
     EXPLANATION_STREAM: bool = False
+    # V7 speed: a verdict request preempts a running background explanation (stream mode); the explanation is
+    # regenerated afterwards (greedy ⇒ same final text). After EXPLANATION_PREEMPT_MAX_RETRIES it runs uninterrupted.
+    EXPLANATION_PREEMPT: bool = True
+    EXPLANATION_PREEMPT_MAX_RETRIES: int = 5
     EXPLANATION_CACHE_TTL_S: int = 600
     EXPLANATION_CACHE_MAX: int = 256
     # V5: device of the persistent expert workers. "cuda" (default, unchanged), "cpu", or a per-expert list
