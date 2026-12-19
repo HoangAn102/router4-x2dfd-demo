@@ -25,4 +25,4 @@ def test_levels_give_identical_pixels(tmp_path, monkeypatch):
 
 
 def test_default_is_fast_level():
-    assert settings.NORMALIZED_PNG_COMPRESS_LEVEL == 0
+    assert settings.NORMALIZED_PNG_COMPRESS_LEVEL == 1
