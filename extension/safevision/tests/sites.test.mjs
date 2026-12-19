@@ -57,6 +57,6 @@ test('config.json tầng 1 khớp TIER1 và ngưỡng học trò (C3)', () => {
   assert.equal(cfg.t_low, 0.1187899336218833);
   assert.equal(cfg.input_size, 224);
   assert.equal(cfg.calibrator, null);
-  assert.equal(cfg.models.blending.file, 'student.onnx');
+  assert.equal(cfg.models.blending.file, 'student_cam.onnx');   // 0.4.0: = student.onnx + đầu ra cam (logits giống hệt)
   assert.ok(cfg.models.blending.size < 30 * 2 ** 20);
 });

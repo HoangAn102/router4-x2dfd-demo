@@ -1,7 +1,7 @@
 {
- "version": "0.3.0-tier1-student",
+ "version": "0.4.0-tier1-student-cam",
  "yunet": "yunet.onnx",
- "blending": "student.onnx",
+ "blending": "student_cam.onnx",
  "threshold_B": 0.7195072770118714,
  "threshold_source": "C3(i) học trò EfficientNet-B0 (PREREG_V7_ADDON §2, gate đạt: eval_runs/v7/c3_student/gate.json); t_high chọn trên DEV-máy theo §3 (eval_runs/v7/c3_two_tier/student/result.json)",
  "video": {
@@ -19,16 +19,16 @@
    "license": "MIT (opencv_zoo)"
   },
   "blending": {
-   "file": "/home/aiotlab/hoangan/eval_runs/v7/c3_student/student.onnx",
-   "sha256": "5cf68eb2413ce5a31ba31f9a582bbfb5badd31a0172152e52ae25cd405cf4953",
-   "model": "EfficientNet-B0 chưng cất từ P0 (LLaVA V3), 224×224, đầu ra xác suất giả trực tiếp (không hiệu chuẩn)"
+   "file": "/home/aiotlab/hoangan/eval_runs/v7/addon040/student_cam.onnx",
+   "sha256": "e78813f8913229ef4dbc8e56b719d9e242f12f85afb36e32999ea9591dd307a6",
+   "model": "= student.onnx (sha256 5cf68eb2…, trọng số không đổi, logits giống hệt) + đầu ra 'cam' [1,1,7,7] = Conv 1×1 với trọng số lớp phân loại (tools/v7/student_cam_onnx.py)"
   }
  },
  "models": {
   "blending": {
-   "file": "student.onnx",
-   "sha256": "5cf68eb2413ce5a31ba31f9a582bbfb5badd31a0172152e52ae25cd405cf4953",
-   "size": 16027476
+   "file": "student_cam.onnx",
+   "sha256": "e78813f8913229ef4dbc8e56b719d9e242f12f85afb36e32999ea9591dd307a6",
+   "size": 16032755
   }
  },
  "t_low": 0.1187899336218833,

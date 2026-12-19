@@ -1,4 +1,4 @@
-// SafeVision tầng 1 trên máy (Kiểu 3): YuNet → căn mặt DeepfakeBench (5 điểm, scale 1,3, 256×256) → bộ phân loại (0.3.0: học trò C3 224; trước: blending)
+// SafeVision tầng 1 trên máy (Kiểu 3; 0.4.0: + bản đồ CAM của học trò): YuNet → căn mặt DeepfakeBench (5 điểm, scale 1,3, 256×256) → bộ phân loại (0.3.0: học trò C3 224; trước: blending)
 // SwinV2-B (onnxruntime-web, wasm) → isotonic V3 = B. Cảnh báo CHỈ khi B ≥ t_B (FPR_DEV 5%).
 // Cùng logic với tools/v6/tier1_device_ref.py (tham chiếu Python, đã đo trên DEV).
 // Không gửi gì ra mạng: mô hình và cấu hình nằm trong gói extension.
@@ -144,13 +144,17 @@ export class Tier1 {
     const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, S, S).data, N = S * S;
     const t = new Float32Array(3 * N);
     for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) t[c * N + i] = (d[4 * i + c] / 255 - MEAN[c]) / STD[c];
-    const lg = (await this.blend.run({ input: new this.ort.Tensor('float32', t, [1, 3, S, S]) })).logits.data;
+    const out = await this.blend.run({ input: new this.ort.Tensor('float32', t, [1, 3, S, S]) });
+    const lg = out.logits.data;
+    // 0.4.0: student_cam.onnx also returns 'cam' [1,1,7,7] (same weights; mean(cam) + bias = logit) ⇒ heatmap at no extra cost.
+    this.lastCam = out.cam ? { data: Float32Array.from(out.cam.data), h: out.cam.dims[2], w: out.cam.dims[3] } : null;
     const m = Math.max(lg[0], lg[1]);
     return Math.exp(lg[1] - m) / (Math.exp(lg[0] - m) + Math.exp(lg[1] - m));
   }
 
   // src: ImageBitmap / HTMLImageElement / HTMLVideoElement / canvas. Trả kết quả + thời gian từng bước (ms).
-  async analyze(src, w, h) {
+  // opts.detail (0.4.0, user click): also return the aligned 256 crop canvas and the CAM of the student.
+  async analyze(src, w, h, opts = {}) {
     const t0 = now();
     const f = await this.detect(src, w, h);
     const t1 = now();
@@ -160,7 +164,9 @@ export class Tier1 {
     const raw = await this.blending(cv);
     const B = calibrate(raw, this.cfg.calibrator);
     const t3 = now();
-    return { face: true, raw, B, alert: B >= this.threshold, label3: this.label3(B), det: f, ms: { detect: t1 - t0, crop: t2 - t1, blending: t3 - t2, total: t3 - t0 } };
+    const r = { face: true, raw, B, alert: B >= this.threshold, label3: this.label3(B), det: f, ms: { detect: t1 - t0, crop: t2 - t1, blending: t3 - t2, total: t3 - t0 } };
+    if (opts.detail) { r.crop = cv; r.cam = this.lastCam; }
+    return r;
   }
 
   // Video: lấy mẫu k khung (đã có mặt), gộp = trung bình B (như mức video của việc 0); cảnh báo khi trung bình ≥ t.

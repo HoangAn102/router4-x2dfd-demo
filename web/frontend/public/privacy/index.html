@@ -15,21 +15,22 @@
 </head>
 <body>
 <h1>Chính sách quyền riêng tư — SafeVision</h1>
-<p class="muted">Áp dụng cho trang web SafeVision (Router4 × X²-DFD) và tiện ích trình duyệt SafeVision. Cập nhật: 12/12/2026.</p>
+<p class="muted">Áp dụng cho trang web SafeVision (Router4 × X²-DFD) và tiện ích trình duyệt SafeVision. Cập nhật: 19/12/2026 (tiện ích 0.4.0).</p>
 
 <h2>1. SafeVision xử lý gì</h2>
 <p>SafeVision chỉ xử lý ảnh hoặc video mà bạn chủ động gửi để kiểm tra:</p>
 <ul>
   <li>trên trang web: khi bạn tải ảnh/video lên;</li>
-  <li>trên tiện ích: khi bạn chọn "Kiểm tra ảnh này", hoặc bấm "Vì sao?" để xem lời giải thích;</li>
-  <li>trên tiện ích, chỉ khi bạn bật tùy chọn "Gửi ảnh không chắc lên máy chủ" (mặc định TẮT): ảnh mà kiểm tra trên máy đánh giá là "không chắc".</li>
+  <li>trên tiện ích (từ 0.4.0): chỉ khi bạn đã đồng ý ở hộp hỏi "Cho phép gửi ảnh khuôn mặt (đã cắt) lên máy chủ để tạo lời giải thích?" (hoặc bật trong trang Tuỳ chọn) và bạn chủ động kiểm tra một ảnh (nút 🛡, Alt+S, hoặc chuột phải → "SafeVision: kiểm tra ảnh này"). Khi đó tiện ích chỉ gửi <strong>ô khuôn mặt đã cắt</strong> (256×256 điểm ảnh), không gửi cả ảnh, không gửi địa chỉ trang hay địa chỉ ảnh.</li>
 </ul>
-<p>Chế độ tự kiểm tra của tiện ích (ở các trang bạn bật, như Facebook, Messenger, Zalo web) phân tích ảnh ngay trong trình duyệt của bạn; ảnh không rời máy. Tiện ích không tự gửi ảnh nào lên máy chủ trừ các trường hợp ở trên.</p>
+<p>Nhãn (GIẢ / KHÔNG CHẮC / không thấy dấu hiệu) luôn được tính ngay trong trình duyệt của bạn. Nếu bạn không đồng ý, tiện ích chỉ hiện nhãn kèm bản đồ "vùng mô hình chú ý" tính trên máy; không có gì được gửi đi. Bạn đổi lựa chọn bất cứ lúc nào trong trang Tuỳ chọn.</p>
+<p>Chế độ tự quét của tiện ích (ở các trang bạn bật, như Facebook, Messenger, Zalo web) phân tích ảnh ngay trong trình duyệt của bạn và <strong>không bao giờ</strong> gửi ảnh lên máy chủ, kể cả khi bạn đã đồng ý ở trên.</p>
+<p>Để đọc ảnh bạn yêu cầu kiểm tra, tiện ích dùng chính ảnh đang hiển thị trên trang (vẽ lại trong trình duyệt hoặc đọc lại từ bộ nhớ đệm của trình duyệt). Nếu trang không cho đọc, tiện ích chụp đúng vùng ảnh đó trên màn hình của tab (chỉ khi bạn bấm menu chuột phải hoặc Alt+S); ảnh chụp chỉ được xử lý trên máy.</p>
 <p>Lần đầu dùng chế độ tự kiểm tra, tiện ích tải tệp mô hình (khoảng 16 MB) từ máy chủ SafeVision, kiểm tra mã SHA-256 rồi lưu trong bộ nhớ đệm của trình duyệt. Yêu cầu tải này chỉ xin tệp mô hình, không kèm ảnh hay dữ liệu nào của bạn.</p>
 
 <h2>2. Ảnh được xử lý thế nào</h2>
 <ul>
-  <li>Ảnh/video được gửi qua HTTPS tới máy chủ SafeVision để phát hiện khuôn mặt và phân tích bằng mô hình: trực tiếp tới máy chủ GPU qua Cloudflare Tunnel, hoặc qua máy chủ trung gian của trang (Render) khi đường trực tiếp không dùng được. Máy chủ trung gian Render chỉ chuyển tiếp yêu cầu, không lưu ảnh.</li>
+  <li>Ảnh/video (với tiện ích: ô khuôn mặt đã cắt) được gửi qua HTTPS tới máy chủ SafeVision để phát hiện khuôn mặt và phân tích bằng mô hình: trực tiếp tới máy chủ GPU qua Cloudflare Tunnel, hoặc qua máy chủ trung gian của trang (Render) khi đường trực tiếp không dùng được. Máy chủ trung gian Render chỉ chuyển tiếp yêu cầu, không lưu ảnh.</li>
   <li>Tệp tạm được lưu trong một thư mục riêng cho từng yêu cầu và bị xóa ngay khi xử lý xong. Nếu máy chủ gặp sự cố giữa chừng, thư mục sót lại bị xóa ở lần khởi động kế tiếp.</li>
   <li>Kết quả (kết luận, điểm) và lời giải thích chỉ được giữ trong bộ nhớ máy chủ, không ghi ra đĩa, để trả cho bạn. Lời giải thích hết hạn sau 10 phút. Mọi kết quả mất khi máy chủ khởi động lại.</li>
   <li>Nhật ký kỹ thuật của máy chủ có ghi tên tệp bạn tải lên, mã yêu cầu và thời gian xử lý, để tìm lỗi. Nhật ký không chứa nội dung ảnh.</li>
@@ -43,7 +44,7 @@
 </ul>
 
 <h2>4. Dữ liệu lưu trong trình duyệt</h2>
-<p>Cài đặt của tiện ích (địa chỉ máy chủ, chế độ thử, các trang bạn bật/tắt, tùy chọn gửi ảnh không chắc) và tệp mô hình đã tải được lưu trong trình duyệt của bạn, không gửi về máy chủ. Gỡ tiện ích sẽ xóa chúng.</p>
+<p>Cài đặt của tiện ích (địa chỉ máy chủ, chế độ thử, các trang bạn bật/tắt, lựa chọn đồng ý gửi ô khuôn mặt để tạo lời giải thích) và tệp mô hình đã tải được lưu trong trình duyệt của bạn, không gửi về máy chủ. Gỡ tiện ích sẽ xóa chúng.</p>
 
 <h2>5. Giới hạn của kết quả</h2>
 <p>Kết quả là ước lượng của mô hình nghiên cứu, có thể sai, và không phải bằng chứng. Hãy đối chiếu thêm nguồn khác trước khi kết luận hay chia sẻ.</p>

@@ -1,14 +1,15 @@
-# Hồ sơ Chrome Web Store — SafeVision 0.3.1 (NHÁP, CHƯA NỘP)
+# Hồ sơ Chrome Web Store — SafeVision 0.4.0 (NHÁP, CHƯA NỘP)
 
 > Chủ dự án tự nộp qua https://chrome.google.com/webstore/devconsole. Cần tài khoản nhà phát triển (phí đăng ký một lần) và trang chính sách quyền riêng tư công khai.
 
 ## Thông tin cửa hàng
 - **Tên:** SafeVision — kiểm tra ảnh khuôn mặt giả mạo
-- **Mô tả ngắn (≤ 132 ký tự):** Chuột phải vào ảnh để kiểm tra khuôn mặt có bị làm giả (deepfake) không, kèm lời giải thích từ mô hình.
+- **Mô tả ngắn (≤ 132 ký tự):** Một cú bấm 🛡 (hoặc Alt+S) để kiểm tra khuôn mặt trong ảnh có bị làm giả (deepfake) không, ngay trên máy.
 - **Mô tả chi tiết:**
   SafeVision giúp bạn kiểm tra nhanh một ảnh khuôn mặt trên web có dấu hiệu bị làm giả bằng AI (deepfake, ghép mặt, ảnh tạo bằng AI) hay không.
-  • Chuột phải vào ảnh → "SafeVision: kiểm tra ảnh này".
-  • Kết luận hiện ngay; bấm "Vì sao?" để xem lời giải thích do mô hình tạo.
+  • Trỏ chuột vào ảnh có khuôn mặt → bấm nút 🛡 (hoặc Alt+S, hoặc chuột phải → "SafeVision: kiểm tra ảnh này"). Nhãn hiện ngay cạnh ảnh, tính trên máy.
+  • Nếu bạn đồng ý, chỉ ô khuôn mặt đã cắt được gửi lên máy chủ để tạo lời giải thích (hiện dần từng chữ). Không đồng ý: xem bản đồ vùng mô hình chú ý, tính trên máy.
+  • Tự quét (trên các trang bạn bật) chạy hoàn toàn trên máy, không gửi ảnh.
   • Hệ thống Router4 × X²-DFD: một bộ chọn chuyên gia (Router4) và mô hình ngôn ngữ thị giác X²-DFD (nghiên cứu học thuật).
   Lưu ý: kết quả là ước lượng của mô hình, có thể sai, không phải bằng chứng. Hãy đối chiếu thêm nguồn khác trước khi chia sẻ hoặc kết luận.
 - **Danh mục:** Productivity (hoặc Tools).
@@ -39,6 +40,15 @@ Không dùng mã từ xa: mọi JS nằm trong gói; không `eval`.
 > **Mục đích duy nhất cần viết lại** (từ 0.2.0): "Kiểm tra ảnh khuôn mặt có dấu hiệu bị làm giả, theo yêu cầu (menu chuột phải) hoặc tự động trên máy ở các trang người dùng bật."
 > 0.2.0: gói ~311 MB vì chứa mô hình blending fp32. Từ 0.3.0 mô hình không nằm trong gói (xem dưới).
 
+### Thay đổi ở 0.4.0 (không thêm quyền mới)
+- **Một cú bấm:** nút 🛡 khi trỏ vào ảnh có mặt ≥ 96 px; phím tắt Alt+S (`commands`, không phải quyền); menu chuột phải nay mở thẻ kết quả ngay cạnh ảnh (cửa sổ cũ chỉ còn là dự phòng). Không chặn cú bấm của trang.
+- **Nhãn luôn tính trên máy trước**; máy chủ chỉ dùng để tạo lời giải thích.
+- **Đồng ý gửi ô mặt** (hộp hỏi ở lần bấm 🛡 đầu tiên, đổi được trong Tuỳ chọn) thay cho tuỳ chọn "Gửi ảnh không chắc" (đã bỏ). Chỉ gửi ô mặt 256×256 PNG; tự quét không bao giờ gửi.
+- **Không đồng ý:** bản đồ CAM của mô hình học trò (`student_cam.onnx` = `student.onnx` + một đầu ra `cam`, điểm số giữ nguyên), chú thích "vùng mô hình chú ý, không phải bằng chứng".
+- **Sửa lỗi "Failed to fetch" (Messenger/Facebook):** ảnh được lấy từ chính ảnh đang hiển thị (canvas → đọc lại từ bộ nhớ đệm trình duyệt → tải URL → chụp vùng ảnh trên tab, `captureVisibleTab` nhờ `activeTab` khi bấm menu/Alt+S) thay vì tải lại URL ký đã hết hạn. Gọi máy chủ: thẳng tunnel → qua Render, timeout 20 s, thử lại 2 lần (1 s, 3 s), "Đang đánh thức máy chủ…", thông báo lỗi dễ hiểu.
+- **Lý do quyền dùng thêm (đã có từ trước):** `activeTab` nay cũng dùng để chụp vùng ảnh khi người dùng bấm menu/Alt+S mà trang không cho đọc ảnh.
+- **Công khai dữ liệu cần sửa:** "nội dung trang web (ảnh)" → chỉ gửi ô khuôn mặt đã cắt, chỉ khi người dùng đã đồng ý và chủ động kiểm tra.
+
 ### Thay đổi ở 0.3.1 (sửa lỗi, không thêm quyền mới)
 - Sửa lỗi "Duplicate script ID 'sv-tier1'" trong service worker: các lần đồng bộ content script (cài, khởi động, đổi danh sách trang, cấp/thu quyền) nay chạy nối tiếp, dùng `updateContentScripts` khi đã đăng ký, không để lọt lỗi.
 
@@ -57,10 +67,7 @@ Không dùng mã từ xa: mọi JS nằm trong gói; không `eval`.
 - Int8 vẫn không dùng: lần đo lại 12/12 AUC giảm 4,5 điểm, gate yêu cầu ≤ 0,5 (`eval_runs/v7/c2_int8`).
 
 ## Công khai dữ liệu (Privacy practices tab)
-- Dữ liệu thu thập: **nội dung trang web (ảnh)**, chỉ gửi khi:
-  - người dùng chủ động yêu cầu kiểm tra (menu chuột phải); hoặc
-  - người dùng đã bật tuỳ chọn "Gửi ảnh không chắc lên máy chủ".
-  - Chế độ tự kiểm tra mặc định chạy hoàn toàn trên máy.
+- Dữ liệu thu thập: **nội dung trang web (ô khuôn mặt đã cắt từ ảnh)**, chỉ gửi khi người dùng đã đồng ý (hộp hỏi / Tuỳ chọn) VÀ chủ động kiểm tra một ảnh (🛡, Alt+S, menu chuột phải). Nhãn tính trên máy; tự quét chạy hoàn toàn trên máy (từ 0.4.0).
 - Không thu thập: danh tính, thông tin liên lạc, lịch sử duyệt web, vị trí, thông tin tài chính hay sức khỏe.
 - Cam kết (đánh dấu cả 3):
   - không bán hay chuyển dữ liệu cho bên thứ ba ngoài mục đích đã nêu;

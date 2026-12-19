@@ -13,3 +13,39 @@
 .safevision-badge.safevision-uncertain { background: #fff4c2; color: #4d3800; border: 1px solid #b88600; }
 .safevision-badge.safevision-uncertain button { background: #4d3800; color: #fff4c2; }
 .safevision-badge.safevision-uncertain .safevision-close { background: transparent; color: #4d3800; }
+/* 0.4.0: nút 🛡 khi trỏ chuột + thẻ kết quả */
+.safevision-shield {
+  all: unset; position: fixed; z-index: 2147483647; width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; line-height: 1;
+  background: rgba(255, 255, 255, .95); box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
+}
+.safevision-shield[hidden] { display: none; }
+.safevision-shield:focus-visible { outline: 2px solid #0b57d0; }
+.safevision-card {
+  all: initial; position: fixed; z-index: 2147483647; width: 300px; box-sizing: border-box; display: block;
+  background: #fff; color: #1f1f1f; border-radius: 8px; box-shadow: 0 2px 12px rgba(0, 0, 0, .35);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden;
+}
+.safevision-card * { box-sizing: border-box; font: inherit; color: inherit; }
+.safevision-card .sv-head { display: flex; align-items: flex-start; gap: 6px; padding: 8px 10px; font-weight: 600; }
+.safevision-card .sv-title { flex: 1; }
+.safevision-card .sv-x { all: unset; cursor: pointer; padding: 0 4px; font-size: 16px; }
+.safevision-card .sv-wait { background: #eef1f5; }
+.safevision-card .sv-fake { background: #d1242f; color: #fff; }
+.safevision-card .sv-uncertain { background: #fff4c2; color: #4d3800; }
+.safevision-card .sv-real { background: #e6f4ea; color: #0d652d; }
+.safevision-card .sv-none { background: #eef1f5; }
+.safevision-card .sv-score { padding: 4px 10px; color: #444; }
+.safevision-card .sv-score:empty { display: none; }
+.safevision-card .sv-body { padding: 4px 10px 10px; }
+.safevision-card .sv-body:empty { display: none; }
+.safevision-card p { margin: 4px 0; }
+.safevision-card .sv-muted { color: #5f6368; font-size: 12px; margin-top: 4px; }
+.safevision-card .sv-btn { all: unset; cursor: pointer; padding: 4px 12px; margin: 6px 6px 0 0; border-radius: 4px; border: 1px solid #0b57d0; }
+.safevision-card .sv-yes { background: #0b57d0; color: #fff; }
+.safevision-card .sv-no { background: #fff; color: #0b57d0; }
+.safevision-card .sv-text { white-space: pre-wrap; max-height: 220px; overflow: auto; }
+.safevision-card .sv-server { font-weight: 600; margin-bottom: 4px; }
+.safevision-card .sv-server:empty { display: none; }
+.safevision-card .sv-heatmap { display: block; width: 160px; height: 160px; border-radius: 4px; }
+.safevision-card .sv-enable { color: #0b57d0; text-decoration: underline; cursor: pointer; }

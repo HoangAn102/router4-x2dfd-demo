@@ -5,22 +5,20 @@
 <main>
   <header><strong>SafeVision</strong> <span id="mode" class="muted"></span></header>
   <img id="thumb" alt="Ảnh đang kiểm tra">
-  <section id="status" role="status" aria-live="polite">Đang tải ảnh…</section>
-  <section id="perm" hidden>
-    <p>Cần quyền tải ảnh từ trang web này để gửi đi kiểm tra.</p>
-    <button id="grant">Cho phép và thử lại</button>
-  </section>
+  <section id="status" role="status" aria-live="polite">Đang kiểm tra trên máy…</section>
   <section id="result" hidden>
     <div id="verdict" class="verdict"></div>
-    <div class="row"><span id="scoreLabel" class="muted"></span> <strong id="score"></strong></div>
-    <ul id="notes"></ul>
-    <button id="why" aria-expanded="false">Vì sao?</button>
+    <div class="row"><span class="muted">Điểm nghi giả (trên máy):</span> <strong id="score"></strong></div>
+    <canvas id="heat" width="160" height="160" hidden></canvas>
+    <p id="heatNote" class="muted" hidden>Vùng mô hình chú ý (đỏ: nghiêng về giả), không phải bằng chứng.</p>
+    <button id="why" hidden>Bật lời giải thích (gửi ô mặt đã cắt lên máy chủ)</button>
     <section id="explain" hidden>
+      <p id="server" class="muted"></p>
       <p id="explainText"></p>
       <ul id="explainNotes" class="muted"></ul>
     </section>
   </section>
-  <footer class="muted">Kết quả là ước lượng của mô hình, không phải bằng chứng. Ảnh được gửi tới máy chủ SafeVision để phân tích; bản tạm bị xóa khi xử lý xong.</footer>
+  <footer class="muted">Nhãn tính trên máy bạn. Chỉ khi bạn cho phép, ô mặt đã cắt (không phải cả ảnh) được gửi tới máy chủ SafeVision để tạo lời giải thích; bản tạm bị xóa khi xử lý xong.</footer>
 </main>
 <script type="module" src="result.js"></script>
 </body></html>
